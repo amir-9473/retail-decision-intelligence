@@ -1,1 +1,2 @@
 include sql/schema.sql
+recursive-include sql/queries *.sql

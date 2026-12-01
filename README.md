@@ -52,9 +52,21 @@ uv run --locked --env-file .env python -m retail_intelligence.data load data/pro
 
 If `DATABASE_URL` is already set in the shell, omit `--env-file .env`. The loader creates the schema, copies the Parquet tables, and reconciles row counts and monetary totals in a single transaction. Loading the same snapshot again returns `already_loaded`. Use a separate database for a different source snapshot. Run the PostgreSQL integration test by setting `TEST_DATABASE_URL` to a separate, empty test database before running Pytest.
 
+## Retail analytics
+
+Use the snapshot directory printed by `prepare` when you run these commands from the repository root.
+
+```console
+uv run --locked python -m retail_intelligence.analytics data/processed/<snapshot_id>
+uv run --locked --env-file .env python -m retail_intelligence.analytics data/processed/<snapshot_id> --compare-postgres
+```
+
+The first command reads only Parquet. The second runs the PostgreSQL queries in a read-only transaction, verifies the registered snapshot ID, reconciles the KPIs and sales groups, and adds promotion coverage. When `DATABASE_URL` is already set in the shell, omit `--env-file .env`.
+
+
 ## Architecture
 
-The project is a Python modular monolith. The batch pipeline prepares Parquet and PostgreSQL. Later phases will compute metrics and train models offline. FastAPI will serve prepared outputs to an English Streamlit dashboard, with shared analytics and model logic in `src/retail_intelligence/`.
+The project is a Python modular monolith. The batch pipeline prepares Parquet and PostgreSQL, and the analytics module computes metrics offline. Later phases will add model training and FastAPI will serve prepared outputs to an English Streamlit dashboard, with shared analytics and model logic in `src/retail_intelligence/`.
 
 ## Analytical scope
 
