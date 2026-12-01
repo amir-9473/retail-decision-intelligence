@@ -1,0 +1,32 @@
+# Python environments, caches, and distributions
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+build/
+dist/
+*.egg-info/
+.ipynb_checkpoints/
+
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# Local datasets and generated artifacts
+/data/raw/
+/data/interim/
+/data/processed/
+/artifacts/
+/*.zip
+*.parquet
+*.joblib
+*.pkl
+
+# Local editor and OS files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
