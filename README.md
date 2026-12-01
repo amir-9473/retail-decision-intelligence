@@ -85,9 +85,18 @@ uv run --locked python -m retail_intelligence.pricing simulate <pricing_run>/ela
 ```
 
 
+## Customer intelligence
+
+Use the validated Parquet snapshot to run household segmentation and offline training.
+
+```console
+uv run --locked python -m retail_intelligence.customers data/processed/<snapshot_id> --threads 2
+```
+
+
 ## Architecture
 
-The project is a Python modular monolith. The batch pipeline prepares Parquet and PostgreSQL, and the analytics module computes metrics offline. Later phases will add model training and FastAPI will serve prepared outputs to an English Streamlit dashboard, with shared analytics and model logic in `src/retail_intelligence/`.
+The project is a Python modular monolith. The batch pipeline prepares Parquet and PostgreSQL. Analytics and model training run offline through modules in `src/retail_intelligence/`. Later phases will use FastAPI to serve prepared outputs to an English Streamlit dashboard.
 
 ## Analytical scope
 
