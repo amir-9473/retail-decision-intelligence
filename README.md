@@ -64,6 +64,17 @@ uv run --locked --env-file .env python -m retail_intelligence.analytics data/pro
 The first command reads only Parquet. The second runs the PostgreSQL queries in a read-only transaction, verifies the registered snapshot ID, reconciles the KPIs and sales groups, and adds promotion coverage. When `DATABASE_URL` is already set in the shell, omit `--env-file .env`.
 
 
+## Demand forecasting
+
+Run the four-week benchmark and offline refit using the snapshot directory printed by `prepare`.
+
+```console
+uv run --locked python -m retail_intelligence.forecasting data/processed/<snapshot_id> --threads 2
+```
+
+The command selects merchandise products using only the first training window. It evaluates seasonal naive, moving average, and global LightGBM on three rolling validation windows and an independent holdout. A sample of products also receives a SARIMA comparison. The target is observed weekly sales quantity. Product weeks without a positive sales line remain missing.
+
+
 ## Architecture
 
 The project is a Python modular monolith. The batch pipeline prepares Parquet and PostgreSQL, and the analytics module computes metrics offline. Later phases will add model training and FastAPI will serve prepared outputs to an English Streamlit dashboard, with shared analytics and model logic in `src/retail_intelligence/`.

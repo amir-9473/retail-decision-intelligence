@@ -9,11 +9,14 @@ description = "A decision support platform for retail analytics, forecasting, an
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
 dependencies = [
+    "lightgbm>=4.5,<5",
     "matplotlib>=3.9,<4",
+    "numpy>=2,<3",
     "pandas>=2.3,<4",
     "psycopg[binary]>=3.2,<4",
     "pyarrow>=20,<27",
     "sqlalchemy>=2.0,<3",
+    "statsmodels>=0.14,<1",
 ]
 
 [dependency-groups]

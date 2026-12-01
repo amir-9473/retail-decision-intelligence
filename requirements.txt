@@ -7,19 +7,43 @@ cycler==0.12.1
     # via matplotlib
 fonttools==4.69.1
     # via matplotlib
+formulaic==1.2.2
+    # via statsmodels
+interface-meta==2.0.1
+    # via formulaic
 kiwisolver==1.5.1
     # via matplotlib
+lightgbm==4.7.0
+    # via retail-decision-intelligence
 matplotlib==3.11.2
     # via retail-decision-intelligence
+narwhals==2.30.0
+    # via
+    #   formulaic
+    #   lightgbm
 numpy==2.4.6
     # via
     #   contourpy
+    #   formulaic
+    #   lightgbm
     #   matplotlib
     #   pandas
+    #   patsy
+    #   retail-decision-intelligence
+    #   scipy
+    #   statsmodels
 packaging==26.4
-    # via matplotlib
+    # via
+    #   matplotlib
+    #   patsy
+    #   statsmodels
 pandas==3.1.2
-    # via retail-decision-intelligence
+    # via
+    #   formulaic
+    #   retail-decision-intelligence
+    #   statsmodels
+patsy==1.0.3
+    # via statsmodels
 pillow==13.0.0
     # via matplotlib
 psycopg==3.3.9
@@ -34,10 +58,18 @@ python-dateutil==4.0.0
     # via
     #   matplotlib
     #   pandas
+scipy==1.17.1
+    # via
+    #   formulaic
+    #   lightgbm
+    #   statsmodels
 sqlalchemy==2.1.9
+    # via retail-decision-intelligence
+statsmodels==0.15.0
     # via retail-decision-intelligence
 typing-extensions==4.16.0
     # via
+    #   formulaic
     #   psycopg
     #   sqlalchemy
 tzdata==2026.6
@@ -45,3 +77,5 @@ tzdata==2026.6
     #   pandas
     #   psycopg
     #   python-dateutil
+wrapt==2.5.2
+    # via formulaic
