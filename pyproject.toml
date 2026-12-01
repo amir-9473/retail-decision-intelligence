@@ -8,7 +8,12 @@ version = "0.1.0"
 description = "A decision support platform for retail analytics, forecasting, and pricing."
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
-dependencies = []
+dependencies = [
+    "pandas>=2.3,<4",
+    "psycopg[binary]>=3.2,<4",
+    "pyarrow>=20,<27",
+    "sqlalchemy>=2.0,<3",
+]
 
 [dependency-groups]
 dev = ["pytest>=8.4,<10", "ruff>=0.12,<1"]

@@ -21,19 +21,40 @@ uv build
 
 The same commands work in PowerShell and on Linux. `uv sync --locked` installs the package and development tools in `.venv` using `uv.lock`. `uv build` writes a wheel and source distribution to `dist/`.
 
-To install with pip in an existing Python 3.11 virtual environment, run `python -m pip install -r requirements.txt`. For development, run `python -m pip install -r requirements-dev.txt -e .`. The pinned development requirements come from the same lockfile:
+To install with pip in an existing Python 3.11 virtual environment, run `python -m pip install -r requirements.txt`. To include the test and lint tools, add `-r requirements-dev.txt`. Both requirements files are exported from the same lockfile:
 
 ```console
 uv export --locked --only-dev --no-hashes --format requirements.txt --output-file requirements-dev.txt
+uv export --locked --no-dev --no-hashes --no-editable --format requirements.txt --output-file requirements.txt
 ```
 
 ## Dataset
 
-The planned data source is [Dunnhumby The Complete Journey](https://www.dunnhumby.com/source-files/). Choose **Download ‘The Complete Journey’**. Extract the dataset files into the local `data/raw/` directory, keeping the original filenames. Git ignores this directory. The schema and financial definitions will be verified against the files and the publisher's guide before analytical results are produced.
+Download [Dunnhumby The Complete Journey](https://www.dunnhumby.com/source-files/) and extract the original CSV files directly into `data/raw/`. Git ignores raw files and processed snapshots. The [data dictionary](docs/DATA_DICTIONARY.md) describes the source columns, row grain, join keys, and financial definitions used by the pipeline.
+
+## Data pipeline
+
+Run the following command from the repository root to stream the eight CSVs into typed Parquet files:
+
+```console
+uv run --locked python -m retail_intelligence.data prepare
+```
+
+The command prints the snapshot directory, `data/processed/<snapshot_id>`. Its manifest records input SHA-256 values, source and output counts, missing fields, and exact transaction totals. Running the command again with identical files returns the same snapshot.
+
+## Database setup
+
+Create an empty PostgreSQL database for this project and set `DATABASE_URL` in the shell or in `.env` using `.env.example` as a reference. The database role needs permission to create the `retail` schema in that database. Pass the snapshot directory printed by `prepare`:
+
+```console
+uv run --locked --env-file .env python -m retail_intelligence.data load data/processed/<snapshot_id>
+```
+
+If `DATABASE_URL` is already set in the shell, omit `--env-file .env`. The loader creates the schema, copies the Parquet tables, and reconciles row counts and monetary totals in a single transaction. Loading the same snapshot again returns `already_loaded`. Use a separate database for a different source snapshot. Run the PostgreSQL integration test by setting `TEST_DATABASE_URL` to a separate, empty test database before running Pytest.
 
 ## Architecture
 
-The planned architecture is a Python modular monolith. Batch scripts will validate and transform data into Parquet and PostgreSQL, then compute metrics and train models offline. FastAPI will serve prepared outputs to an English Streamlit dashboard. Python analytics and model logic will live in `src/retail_intelligence/` so batch jobs, notebooks, and the API can share it.
+The project is a Python modular monolith. The batch pipeline prepares Parquet and PostgreSQL. Later phases will compute metrics and train models offline. FastAPI will serve prepared outputs to an English Streamlit dashboard, with shared analytics and model logic in `src/retail_intelligence/`.
 
 ## Analytical scope
 
