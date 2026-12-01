@@ -75,6 +75,16 @@ uv run --locked python -m retail_intelligence.forecasting data/processed/<snapsh
 The command selects merchandise products using only the first training window. It evaluates seasonal naive, moving average, and global LightGBM on three rolling validation windows and an independent holdout. A sample of products also receives a SARIMA comparison. The target is observed weekly sales quantity. Product weeks without a positive sales line remain missing.
 
 
+## Pricing analysis and scenarios
+
+Fit observational price associations on the validated snapshot and use the profiles file from the printed run directory. The pricing unit is the retailer's effective receipts per recorded unit. The second command illustrates how the scenario engine handles an unsupported product and uses a hypothetical cost.
+
+```console
+uv run --locked python -m retail_intelligence.pricing fit data/processed/<snapshot_id> --threads 2
+uv run --locked python -m retail_intelligence.pricing simulate <pricing_run>/elasticity_profiles.parquet --product-id 1133018 --current-price 1.27 --min-price 1.00 --max-price 1.99 --unit-cost 0.80 --max-change-pct 15 --min-margin-pct 20
+```
+
+
 ## Architecture
 
 The project is a Python modular monolith. The batch pipeline prepares Parquet and PostgreSQL, and the analytics module computes metrics offline. Later phases will add model training and FastAPI will serve prepared outputs to an English Streamlit dashboard, with shared analytics and model logic in `src/retail_intelligence/`.

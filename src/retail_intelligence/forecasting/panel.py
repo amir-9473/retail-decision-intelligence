@@ -4,9 +4,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
-import pyarrow.parquet as pq
 
 from retail_intelligence.analytics.metrics import read_transactions
+from retail_intelligence.analytics.promotion import store_week_promotions
 
 EXCLUDED_DEPARTMENTS = ("KIOSK-GAS", "MISC SALES TRAN", "COUP/STR & MFG")
 EXCLUDED_COMMODITIES = (
@@ -134,21 +134,7 @@ def select_products(
 def _promotion_history(
     snapshot: Path, product_ids: list[int], start: int, end: int
 ) -> pd.DataFrame:
-    records = pq.read_table(
-        snapshot / "causal_data.parquet",
-        columns=["product_id", "store_id", "week_no", "display", "mailer"],
-        filters=[
-            ("product_id", "in", product_ids),
-            ("week_no", ">=", start),
-            ("week_no", "<=", end),
-        ],
-    ).to_pandas()
-    by_store = records.assign(
-        display=records["display"].ne("0"), mailer=records["mailer"].ne("0")
-    )
-    by_store = by_store.groupby(["product_id", "week_no", "store_id"])[
-        ["display", "mailer"]
-    ].any()
+    by_store = store_week_promotions(snapshot, product_ids, start, end)
     return by_store.groupby(level=["product_id", "week_no"]).agg(
         promotion_store_count=("display", "size"),
         display_share=("display", "mean"),
