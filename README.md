@@ -2,10 +2,27 @@
 
 A portfolio project for turning historical retail transactions into reproducible business metrics, product sales forecasts, price scenarios, and customer insights. The intended users are retail analysts and decision-makers who need to trace a result to its inputs and assumptions.
 
-## Project status
 
+## Business problem
 
-## Development setup
+Retail teams need to reconcile sales figures, estimate near-term sales, assess price changes, and decide which customer and campaign patterns warrant attention. This project connects those decisions to a single validated dataset. Historical metrics, predictions, and hypothetical scenario results carry the definitions and time coverage needed for interpretation.
+
+## Features
+
+| Workflow | Deliverable |
+|---|---|
+| Retail performance | Reconciled KPIs and trends by relative day, week, and 28-day period |
+| Demand forecasting | Four-week forecasts for frequent merchandise products with temporal baseline comparisons |
+| Pricing | Observational elasticity, discount analysis, and a constrained gross-profit scenario engine |
+| Customer intelligence | RFM and K-means profiles, 60-day non-purchase risk, and 90-day retailer receipts forecasts |
+| Growth analytics | 28-day cohort retention, Apriori basket rules, and descriptive coupon campaign comparisons |
+| Delivery | 13 documented API routes, six English dashboard views, and a Compose deployment package |
+
+## Technology stack
+
+Python 3.11, pandas, NumPy, PyArrow, PostgreSQL, LightGBM, statsmodels, scikit-learn, FastAPI, Pydantic, Streamlit, and Plotly. Ruff, Pytest, and GitHub Actions cover code checks and reproducibility. Docker Compose packages the services and the Nginx sample supports a dedicated TLS-enabled subdomain.
+
+## Installation
 
 Install Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). From the repository root, run:
 
@@ -103,7 +120,11 @@ uv run --locked python -m retail_intelligence.growth data/processed/<snapshot_id
 ```
 
 
-## REST API
+## Model training
+
+Run the forecasting CLI, pricing `fit`, and customer CLI against the same snapshot used for retail analytics and growth. Forecast and customer training use temporal windows and CPU threads configured with `--threads`. Every run writes `summary.json` with its dataset version, configuration, and metrics. Keep generated datasets, models, and artifacts in local ignored paths.
+
+## API usage
 
 From the repository root, start the local FastAPI service after generating the analytics, forecasting, pricing, customer, and growth outputs.
 
@@ -121,7 +142,6 @@ With FastAPI listening on port 8000, launch the dashboard in a second terminal a
 uv run --locked python -m retail_intelligence.dashboard --server.address 127.0.0.1 --server.port 8501
 ```
 
-Set `RETAIL_API_URL` when the dashboard needs a different API base URL. The six English views cover executive KPIs, demand forecasting, pricing, price scenarios, household intelligence, and growth. [Dashboard guide](docs/DASHBOARD.md)
 
 ## Docker setup
 
@@ -141,11 +161,18 @@ Copy the validated snapshot and completed run directories to the target host. Th
 
 ## Architecture
 
-The project is a Python modular monolith. The batch pipeline prepares Parquet and PostgreSQL. Analytics and model training run offline through modules in `src/retail_intelligence/`. FastAPI serves prepared outputs and calls the existing pricing engine for on-demand scenarios. The English Streamlit dashboard will use these HTTP contracts.
+The project is a Python modular monolith. The batch pipeline prepares Parquet and PostgreSQL. Analytics and model training run offline through modules in `src/retail_intelligence/`. FastAPI serves the prepared outputs and calls the pricing engine for on-demand scenarios. The English Streamlit dashboard uses those HTTP contracts. [Architecture and data flow](docs/ARCHITECTURE.md)
 
-## Analytical scope
+## Limitations
 
-- Retail KPIs and sales trends with documented business definitions.
-- Product sales forecasts evaluated against temporal baselines.
-- Price elasticity estimates and constrained scenarios using user-supplied cost assumptions.
-- Household segmentation, repeat-purchase risk, future revenue, retention, basket rules, and descriptive campaign analysis.
+- The dataset observes a household panel from one retailer and uses relative time. Sales represent observed purchases and are affected by product availability and panel coverage.
+- Price and campaign estimates are observational. Scenario economics depend on an entered hypothetical unit cost and require a supported price profile.
+- Household value covers 90-day receipts. The inactivity model underestimated the average observed risk on the final temporal evaluation.
+- The Compose configuration and Nginx proxy were validated locally. Container builds and hosted GitHub Actions still require an environment with Docker.
+
+## Future improvements
+
+- Evaluate forecast intervals and baseline performance across additional untouched periods.
+- Extend revenue modeling with longer follow-up and calibration monitoring. Add stock and cost data when available.
+- Add data-level access controls and deployment monitoring for multi-user operation.
+
