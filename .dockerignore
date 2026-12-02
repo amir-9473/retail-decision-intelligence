@@ -1,0 +1,15 @@
+*
+!Dockerfile
+!pyproject.toml
+!uv.lock
+!README.md
+!MANIFEST.in
+!src/
+!src/**
+!sql/
+!sql/**
+!.streamlit/
+!.streamlit/config.toml
+**/__pycache__
+**/*.py[cod]
+**/*.egg-info

@@ -1,0 +1,74 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${RETAIL_DB_NAME:-retail_intelligence}
+      POSTGRES_USER: ${RETAIL_DB_USER:-retail_app}
+      POSTGRES_PASSWORD: ${RETAIL_DB_PASSWORD:?Set RETAIL_DB_PASSWORD in your local environment}
+    volumes:
+      - retail-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  api:
+    image: retail-intelligence:local
+    build:
+      context: .
+    environment:
+      RETAIL_DATA_ROOT: /data/processed
+      RETAIL_ARTIFACT_ROOT: /data/artifacts
+      RETAIL_SNAPSHOT_ID: ${RETAIL_SNAPSHOT_ID:-}
+      RETAIL_ANALYTICS_MODE: ${RETAIL_ANALYTICS_MODE:-parquet}
+      RETAIL_FORECASTING_RUN_ID: ${RETAIL_FORECASTING_RUN_ID:-}
+      RETAIL_PRICING_RUN_ID: ${RETAIL_PRICING_RUN_ID:-}
+      RETAIL_CUSTOMERS_RUN_ID: ${RETAIL_CUSTOMERS_RUN_ID:-}
+      RETAIL_GROWTH_RUN_ID: ${RETAIL_GROWTH_RUN_ID:-}
+      OPENBLAS_NUM_THREADS: ${RETAIL_COMPUTE_THREADS:-2}
+      OMP_NUM_THREADS: ${RETAIL_COMPUTE_THREADS:-2}
+    ports:
+      - "127.0.0.1:${RETAIL_API_PORT:-8000}:8000"
+    volumes:
+      - type: bind
+        source: ${RETAIL_PROCESSED_DIR:-./data/processed}
+        target: /data/processed
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${RETAIL_ARTIFACT_DIR:-./artifacts}
+        target: /data/artifacts
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=4).close()"]
+      interval: 15s
+      timeout: 6s
+      retries: 4
+      start_period: 15s
+    restart: unless-stopped
+
+  dashboard:
+    image: retail-intelligence:local
+    command: ["python", "-m", "retail_intelligence.dashboard", "--server.address", "0.0.0.0", "--server.port", "8501", "--server.headless", "true", "--server.fileWatcherType", "none"]
+    environment:
+      RETAIL_API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${RETAIL_DASHBOARD_PORT:-8501}:8501"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8501/_stcore/health', timeout=4).close()"]
+      interval: 15s
+      timeout: 6s
+      retries: 4
+      start_period: 15s
+    restart: unless-stopped
+
+volumes:
+  retail-postgres:

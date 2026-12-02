@@ -1,0 +1,48 @@
+# Include from the http context after replacing the domain, certificate paths,
+# and password file. Loopback port 8501 is RETAIL_DASHBOARD_PORT in Compose.
+map $http_upgrade $retail_connection_upgrade {
+    default upgrade;
+    '' close;
+}
+
+map $uri $retail_rate_key {
+    default $binary_remote_addr;
+    ~^/static/ "";
+}
+
+limit_req_zone $retail_rate_key zone=retail_per_ip:10m rate=10r/s;
+
+server {
+    listen 80;
+    server_name retail.example.com;
+    return 301 https://retail.example.com$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name retail.example.com;
+    ssl_certificate /etc/letsencrypt/live/retail.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/retail.example.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    auth_basic "Retail Intelligence";
+    auth_basic_user_file /etc/nginx/retail.htpasswd;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy same-origin always;
+
+    location / {
+        limit_req zone=retail_per_ip burst=40 nodelay;
+        limit_req_status 429;
+        proxy_pass http://127.0.0.1:8501;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Authorization "";
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $retail_connection_upgrade;
+        proxy_read_timeout 120s;
+        proxy_buffering off;
+    }
+}

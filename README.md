@@ -123,6 +123,22 @@ uv run --locked python -m retail_intelligence.dashboard --server.address 127.0.0
 
 Set `RETAIL_API_URL` when the dashboard needs a different API base URL. The six English views cover executive KPIs, demand forecasting, pricing, price scenarios, household intelligence, and growth. [Dashboard guide](docs/DASHBOARD.md)
 
+## Docker setup
+
+Prepare the snapshot and offline outputs, then set `RETAIL_DB_PASSWORD` in a local `.env` file based on `.env.example`.
+
+```console
+docker compose config --quiet
+docker compose build api
+docker compose up -d --wait
+```
+
+Compose runs PostgreSQL, FastAPI, and Streamlit. The database uses a named volume. The HTTP services bind to loopback by default and the data mounts are read-only.
+
+## Deployment
+
+Copy the validated snapshot and completed run directories to the target host. The deployment guide covers port selection, configuration, loading PostgreSQL, run selection, and a TLS-enabled Nginx sample for a dedicated subdomain. [Deployment guide](docs/DEPLOYMENT.md)
+
 ## Architecture
 
 The project is a Python modular monolith. The batch pipeline prepares Parquet and PostgreSQL. Analytics and model training run offline through modules in `src/retail_intelligence/`. FastAPI serves prepared outputs and calls the existing pricing engine for on-demand scenarios. The English Streamlit dashboard will use these HTTP contracts.
