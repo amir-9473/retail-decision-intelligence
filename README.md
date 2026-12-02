@@ -113,6 +113,16 @@ uv run --locked uvicorn retail_intelligence.api.app:app --host 127.0.0.1 --port 
 
 Open [Swagger UI](http://127.0.0.1:8000/docs) for request examples and schemas. [Health](http://127.0.0.1:8000/health) reports readiness and selected run IDs by domain. The service uses one prepared snapshot at startup and selects compatible offline runs. Environment variables can pin the snapshot and model runs. [Configuration, response fields, and error codes](docs/API.md)
 
+## Dashboard
+
+With FastAPI listening on port 8000, launch the dashboard in a second terminal and open [the local dashboard](http://127.0.0.1:8501).
+
+```console
+uv run --locked python -m retail_intelligence.dashboard --server.address 127.0.0.1 --server.port 8501
+```
+
+Set `RETAIL_API_URL` when the dashboard needs a different API base URL. The six English views cover executive KPIs, demand forecasting, pricing, price scenarios, household intelligence, and growth. [Dashboard guide](docs/DASHBOARD.md)
+
 ## Architecture
 
 The project is a Python modular monolith. The batch pipeline prepares Parquet and PostgreSQL. Analytics and model training run offline through modules in `src/retail_intelligence/`. FastAPI serves prepared outputs and calls the existing pricing engine for on-demand scenarios. The English Streamlit dashboard will use these HTTP contracts.
