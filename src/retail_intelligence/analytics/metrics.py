@@ -74,6 +74,31 @@ def basket_totals(lines: pd.DataFrame) -> pd.DataFrame:
     return baskets
 
 
+def eligible_purchases(
+    lines: pd.DataFrame,
+) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, int]]:
+    """Keep positive-net receipts containing at least one positive-quantity line."""
+    baskets = basket_totals(lines)
+    positive = lines.loc[
+        lines["sales_quantity"].gt(0),
+        ["basket_id", "household_key", "day", "product_id"],
+    ]
+    purchases = baskets.loc[
+        baskets["sales_revenue_cents"].gt(0)
+        & baskets["basket_id"].isin(positive["basket_id"])
+    ].copy()
+    items = positive.loc[positive["basket_id"].isin(purchases["basket_id"])]
+    return (
+        purchases,
+        items,
+        {
+            "all_baskets": len(baskets),
+            "eligible_purchases": len(purchases),
+            "eligible_households": int(purchases["household_key"].nunique()),
+        },
+    )
+
+
 def _ratio(numerator: pd.Series, denominator: pd.Series) -> pd.Series:
     return numerator.div(denominator.where(denominator.gt(0)))
 

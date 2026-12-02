@@ -94,6 +94,15 @@ uv run --locked python -m retail_intelligence.customers data/processed/<snapshot
 ```
 
 
+## Growth analytics
+
+Run the growth analysis on the validated Parquet snapshot.
+
+```console
+uv run --locked python -m retail_intelligence.growth data/processed/<snapshot_id>
+```
+
+
 ## Architecture
 
 The project is a Python modular monolith. The batch pipeline prepares Parquet and PostgreSQL. Analytics and model training run offline through modules in `src/retail_intelligence/`. Later phases will use FastAPI to serve prepared outputs to an English Streamlit dashboard.

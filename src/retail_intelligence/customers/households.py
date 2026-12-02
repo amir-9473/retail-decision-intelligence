@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from retail_intelligence.analytics.metrics import basket_totals, read_transactions
+from retail_intelligence.analytics.metrics import eligible_purchases, read_transactions
 
 RFM_FEATURES = [
     "recency_days",
@@ -35,32 +35,15 @@ def read_purchases(snapshot: Path) -> tuple[pd.DataFrame, pd.DataFrame, int, int
         raise ValueError(
             "Every source day in the study range must have some observation to label follow-up"
         )
-    baskets = basket_totals(transactions)
-    positive_lines = transactions.loc[
-        transactions["sales_quantity"].gt(0),
-        ["basket_id", "household_key", "day", "product_id"],
-    ]
-    eligible = baskets["sales_revenue_cents"].gt(0) & baskets["basket_id"].isin(
-        positive_lines["basket_id"]
+    baskets, items, audit = eligible_purchases(transactions)
+    purchases = baskets[
+        ["basket_id", "household_key", "day", "sales_revenue_cents"]
+    ].assign(
+        discounted_basket=(
+            baskets["retailer_discount_cents"] + baskets["coupon_discount_cents"]
+        ).gt(0)
     )
-    purchases = baskets.loc[
-        eligible, ["basket_id", "household_key", "day", "sales_revenue_cents"]
-    ].copy()
-    discounts = (
-        baskets.loc[eligible, "retailer_discount_cents"]
-        + baskets.loc[eligible, "coupon_discount_cents"]
-    )
-    purchases["discounted_basket"] = discounts.gt(0)
-    items = positive_lines.loc[
-        positive_lines["basket_id"].isin(purchases["basket_id"]),
-        ["household_key", "day", "product_id"],
-    ]
-    audit = {
-        "all_baskets": len(baskets),
-        "eligible_purchases": len(purchases),
-        "eligible_households": int(purchases["household_key"].nunique()),
-    }
-    return purchases, items, first, last, audit
+    return purchases, items.drop(columns="basket_id"), first, last, audit
 
 
 def observation_at(
