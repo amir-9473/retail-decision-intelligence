@@ -103,9 +103,19 @@ uv run --locked python -m retail_intelligence.growth data/processed/<snapshot_id
 ```
 
 
+## REST API
+
+From the repository root, start the local FastAPI service after generating the analytics, forecasting, pricing, customer, and growth outputs.
+
+```console
+uv run --locked uvicorn retail_intelligence.api.app:app --host 127.0.0.1 --port 8000
+```
+
+Open [Swagger UI](http://127.0.0.1:8000/docs) for request examples and schemas. [Health](http://127.0.0.1:8000/health) reports readiness and selected run IDs by domain. The service uses one prepared snapshot at startup and selects compatible offline runs. Environment variables can pin the snapshot and model runs. [Configuration, response fields, and error codes](docs/API.md)
+
 ## Architecture
 
-The project is a Python modular monolith. The batch pipeline prepares Parquet and PostgreSQL. Analytics and model training run offline through modules in `src/retail_intelligence/`. Later phases will use FastAPI to serve prepared outputs to an English Streamlit dashboard.
+The project is a Python modular monolith. The batch pipeline prepares Parquet and PostgreSQL. Analytics and model training run offline through modules in `src/retail_intelligence/`. FastAPI serves prepared outputs and calls the existing pricing engine for on-demand scenarios. The English Streamlit dashboard will use these HTTP contracts.
 
 ## Analytical scope
 
