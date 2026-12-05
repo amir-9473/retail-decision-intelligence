@@ -287,8 +287,27 @@ def test_health_and_openapi(client):
     assert health.json()["artifacts"]["forecasting"]["run_id"] == RUN
     assert client.get("/docs").status_code == 200
     methods = client.get("/openapi.json").json()["paths"]
-    assert len(methods) == 13
-    assert "post" in methods["/pricing/optimize"]
+    expected = {
+        "/health": "get",
+        "/products": "get",
+        "/analytics/overview": "get",
+        "/analytics/sales": "get",
+        "/forecast/{product_id}": "get",
+        "/pricing/{product_id}": "get",
+        "/pricing/optimize": "post",
+        "/customers/segments": "get",
+        "/customers/churn": "get",
+        "/customers/value": "get",
+        "/growth/cohorts": "get",
+        "/growth/basket-rules": "get",
+        "/growth/campaigns": "get",
+    }
+    assert {route: set(operations) for route, operations in methods.items()} == {
+        route: {method} for route, method in expected.items()
+    }
+    assert methods["/health"]["get"]["responses"]["503"]["content"]["application/json"][
+        "schema"
+    ] == {"$ref": "#/components/schemas/Health"}
     assert "422" in methods["/pricing/optimize"]["post"]["responses"]
 
 
