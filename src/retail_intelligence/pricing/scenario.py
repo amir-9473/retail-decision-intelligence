@@ -3,8 +3,10 @@
 import math
 from dataclasses import dataclass
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
+from typing import Literal
 
 CENT = Decimal("0.01")
+Objective = Literal["gross_profit", "revenue"]
 
 
 @dataclass(frozen=True)
@@ -16,8 +18,11 @@ class ScenarioRequest:
     unit_cost: Decimal
     maximum_change: Decimal
     minimum_margin: Decimal
+    objective: Objective = "gross_profit"
 
     def __post_init__(self) -> None:
+        if self.objective not in ("gross_profit", "revenue"):
+            raise ValueError("Choose gross_profit or revenue")
         money = (
             self.current_price,
             self.minimum_price,
@@ -61,6 +66,10 @@ def _economics(price: Decimal, unit_cost: Decimal, numeric: dict[str, float]) ->
         "gross_margin": float((price - unit_cost) / price),
         "quantity_sensitivity_low": quantities[0],
         "quantity_sensitivity_high": quantities[1],
+        "revenue_sensitivity_low": float(price) * quantities[0],
+        "revenue_sensitivity_high": float(price) * quantities[1],
+        "gross_profit_sensitivity_low": min(profit_per_unit * q for q in quantities),
+        "gross_profit_sensitivity_high": max(profit_per_unit * q for q in quantities),
     }
     if not all(math.isfinite(value) for value in result.values()):
         raise OverflowError("Nonfinite scenario projection")
@@ -75,6 +84,7 @@ def simulate_price(request: ScenarioRequest, profile: dict | None) -> dict:
         "price_basis": "retailer_receipts_per_unit",
         "quantity_period": "source_week_in_observed_core_stores",
         "hypothetical_unit_cost": float(request.unit_cost),
+        "objective": request.objective,
         "candidate": None,
         "grid": [],
     }
@@ -159,8 +169,15 @@ def simulate_price(request: ScenarioRequest, profile: dict | None) -> dict:
     step = max(1, (end - start + 1999) // 2000)
     cents = set(range(start, end + 1, step)) | {end}
     current_cents = request.current_price / CENT
-    if current_cents == int(current_cents) and start <= current_cents <= end:
-        cents.add(int(current_cents))
+    critical = [current_cents]
+    elasticity = Decimal(str(numeric["elasticity"]))
+    if request.objective == "gross_profit" and elasticity < -1:
+        critical.append(elasticity * request.unit_cost / ((elasticity + 1) * CENT))
+    for point in critical:
+        for rounding in (ROUND_FLOOR, ROUND_CEILING):
+            cent = int(point.to_integral_value(rounding=rounding))
+            if start <= cent <= end:
+                cents.add(cent)
     try:
         grid = [
             _economics(cent * CENT, request.unit_cost, numeric)
@@ -168,10 +185,14 @@ def simulate_price(request: ScenarioRequest, profile: dict | None) -> dict:
         ]
     except OverflowError:
         return {**result, "status": "no_candidate", "reasons": ["nonfinite_projection"]}
+    metric = f"expected_{request.objective}"
+    flat = elasticity == -1 and (
+        request.objective == "revenue" or request.unit_cost == 0
+    )
     best = max(
         grid,
         key=lambda row: (
-            row["expected_gross_profit"],
+            0.0 if flat else row[metric],
             -abs(row["price"] - float(request.current_price)),
             -row["price"],
         ),

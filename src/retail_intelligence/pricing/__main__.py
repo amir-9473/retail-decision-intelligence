@@ -37,6 +37,9 @@ def main() -> None:
     simulate.add_argument("--unit-cost", type=_decimal, required=True)
     simulate.add_argument("--max-change-pct", type=_decimal, required=True)
     simulate.add_argument("--min-margin-pct", type=_decimal, required=True)
+    simulate.add_argument(
+        "--objective", choices=("gross_profit", "revenue"), default="gross_profit"
+    )
     args = parser.parse_args()
 
     if args.command == "fit":
@@ -67,6 +70,7 @@ def main() -> None:
             args.unit_cost,
             args.max_change_pct / 100,
             args.min_margin_pct / 100,
+            args.objective,
         )
     except (ValueError, InvalidOperation) as error:
         simulate.error(str(error))

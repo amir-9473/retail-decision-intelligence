@@ -222,3 +222,25 @@ def test_scenario_rejects_nonfinite_values_and_invalid_percentage_bounds() -> No
         replace(_request(), unit_cost=Decimal("NaN"))
     with pytest.raises(ValueError, match="below 100%"):
         replace(_request(), minimum_margin=Decimal("1"))
+
+
+def test_scenario_keeps_the_exact_optimum_on_a_sparse_display_grid() -> None:
+    request = replace(
+        _request(),
+        minimum_price=Decimal("3"),
+        maximum_price=Decimal("150"),
+        current_price=Decimal("80"),
+        unit_cost=Decimal("37.13"),
+        maximum_change=Decimal("1"),
+    )
+    profile = {**_profile(), "support_high": 150.0}
+    profit = simulate_price(request, profile)
+    revenue = simulate_price(replace(request, objective="revenue"), profile)
+    assert profit["grid_step_cents"] > 1
+    assert profit["candidate"]["price"] == 74.26
+    assert revenue["candidate"]["price"] == 49.51
+    assert (
+        revenue["candidate"]["revenue_sensitivity_low"]
+        <= revenue["candidate"]["expected_revenue"]
+        <= revenue["candidate"]["revenue_sensitivity_high"]
+    )
