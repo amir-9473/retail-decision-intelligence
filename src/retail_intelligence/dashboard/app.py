@@ -1,5 +1,7 @@
 """Launch the English management dashboard with Streamlit."""
 
+import os
+
 import streamlit as st
 
 from retail_intelligence.dashboard import audiences, client, commercial
@@ -36,7 +38,7 @@ def main() -> None:
     )
     with st.sidebar:
         st.title("Retail Intelligence")
-        st.caption("Dunnhumby Complete Journey")
+        st.caption(os.getenv("RETAIL_DATASET_LABEL", "Dunnhumby Complete Journey"))
         selected = st.radio(
             "Dashboard pages", names, index=default, label_visibility="collapsed"
         )

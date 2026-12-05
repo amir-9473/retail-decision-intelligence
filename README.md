@@ -2,6 +2,7 @@
 
 A portfolio project for turning historical retail transactions into reproducible business metrics, product sales forecasts, price scenarios, and customer insights. The intended users are retail analysts and decision-makers who need to trace a result to its inputs and assumptions.
 
+![Executive dashboard running on a synthetic test fixture](docs/images/synthetic-overview.png)
 
 ## Business problem
 
@@ -13,10 +14,10 @@ Retail teams need to reconcile sales figures, estimate near-term sales, assess p
 |---|---|
 | Retail performance | Reconciled KPIs and trends by relative day, week, and 28-day period |
 | Demand forecasting | Four-week forecasts for frequent merchandise products with temporal baseline comparisons |
-| Pricing | Observational elasticity, discount analysis, and a constrained gross-profit scenario engine |
+| Pricing | Observational elasticity, discount analysis, and constrained revenue and gross-profit scenarios |
 | Customer intelligence | RFM and K-means profiles, 60-day non-purchase risk, and 90-day retailer receipts forecasts |
 | Growth analytics | 28-day cohort retention, Apriori basket rules, and descriptive coupon campaign comparisons |
-| Delivery | 13 documented API routes, six English dashboard views, and a Compose deployment package |
+| Delivery | 14 documented API routes, six English dashboard views, and a Compose deployment package |
 
 ## Technology stack
 
@@ -37,6 +38,19 @@ uv build
 ```
 
 The same commands work in PowerShell and on Linux. `uv sync --locked` installs the package and development tools in `.venv` using `uv.lock`. `uv build` writes a wheel and source distribution to `dist/`.
+
+### Try the API with synthetic data
+
+The test fixture exercises API readiness, catalog records, and a hypothetical price profile without a data download. In PowerShell, run these commands from the repository root.
+
+```powershell
+uv run --locked python tests/synthetic_artifacts.py data/interim/demo
+$env:RETAIL_DATA_ROOT = 'data/interim/demo/processed'
+$env:RETAIL_ARTIFACT_ROOT = 'data/interim/demo/artifacts'
+uv run --locked uvicorn retail_intelligence.api.app:app --host 127.0.0.1 --port 8000
+```
+
+In another terminal, set `RETAIL_DATASET_LABEL` to `Synthetic test data` before starting the [dashboard](#dashboard). Use a new output directory to regenerate the fixture. The fixture contains example responses for selected analytical operations.
 
 To install with pip in an existing Python 3.11 virtual environment, run `python -m pip install -r requirements.txt`. To include the test and lint tools, add `-r requirements-dev.txt`. Both requirements files are exported from the same lockfile:
 
@@ -82,6 +96,7 @@ uv run --locked --env-file .env python -m retail_intelligence.analytics data/pro
 
 The first command reads only Parquet. The second runs the PostgreSQL queries in a read-only transaction, verifies the registered snapshot ID, reconciles the KPIs and sales groups, and adds promotion coverage. When `DATABASE_URL` is already set in the shell, omit `--env-file .env`.
 
+The output directory under `artifacts/retail/<snapshot_id>/` contains `summary.json`, aggregated Parquet tables, and a PNG figure. Run results are separated by input mode. Relative days, source weeks, and fixed 28-day periods preserve time ordering where calendar dates are unavailable. [KPI definitions](docs/RETAIL_KPIS.md)
 
 ## Demand forecasting
 
@@ -91,7 +106,7 @@ Run the four-week benchmark and offline refit using the snapshot directory print
 uv run --locked python -m retail_intelligence.forecasting data/processed/<snapshot_id> --threads 2
 ```
 
-The command selects merchandise products using only the first training window. It evaluates seasonal naive, moving average, and global LightGBM on three rolling validation windows and an independent holdout. A sample of products also receives a SARIMA comparison. The target is observed weekly sales quantity. Product weeks without a positive sales line remain missing.
+The command selects merchandise products using the first training window and compares last observation, seasonal naive, moving average, LightGBM, and an equal-weight ensemble on three rolling validation windows. Weeks 98–101 are a previously used historical comparison. A sample of products also receives a SARIMA comparison. The target is observed weekly sales quantity. Product weeks without a positive sales line remain missing.
 
 
 ## Pricing analysis and scenarios
@@ -103,6 +118,7 @@ uv run --locked python -m retail_intelligence.pricing fit data/processed/<snapsh
 uv run --locked python -m retail_intelligence.pricing simulate <pricing_run>/elasticity_profiles.parquet --product-id 1133018 --current-price 1.27 --min-price 1.00 --max-price 1.99 --unit-cost 0.80 --max-change-pct 15 --min-margin-pct 20
 ```
 
+The analysis writes the screened sample, descriptive price tables, estimates, intervals, and eligibility profiles under `artifacts/pricing/`. Choose `--objective revenue` or `--objective gross_profit` for eligible profiles. When a candidate is unsupported, the simulator returns its eligibility reasons. [Pricing methodology](docs/PRICING.md)
 
 ## Customer intelligence
 
@@ -112,6 +128,7 @@ Use the validated Parquet snapshot to run household segmentation and offline tra
 uv run --locked python -m retail_intelligence.customers data/processed/<snapshot_id> --threads 2
 ```
 
+The command evaluates 60-day non-purchase risk and 90-day retailer revenue against temporal baselines. It prints a run directory under `artifacts/customers/<snapshot_id>/`. `customer_scores.parquet` contains RFM segments, K-means assignments, and selected model scores as of the latest observed day. The `churn_*` and `revenue_*` evaluation tables record historical results with fully observed follow-up. `summary.json` records split dates, model settings, and metrics. The command also saves fitted models in a Joblib bundle and LightGBM model files. Keep these artifacts in a restricted location and only load trusted Joblib files. [Household methodology](docs/CUSTOMER_INTELLIGENCE.md)
 
 ## Growth analytics
 
@@ -121,6 +138,7 @@ Run the growth analysis on the validated Parquet snapshot.
 uv run --locked python -m retail_intelligence.growth data/processed/<snapshot_id>
 ```
 
+The command prints a run directory under `artifacts/growth/<snapshot_id>/`. It contains cohort retention and active-household metrics in relative 28-day periods, a retention heatmap, ranked product-pair rules, and descriptive campaign results. `summary.json` records receipt eligibility, campaign coverage, the bootstrap seed, and basket thresholds. Use `--max-products`, `--min-support`, `--min-confidence`, and `--min-lift` to change the basket screen. [Growth methodology](docs/GROWTH_ANALYTICS.md)
 
 ## Model training
 
@@ -134,7 +152,7 @@ From the repository root, start the local FastAPI service after generating the a
 uv run --locked uvicorn retail_intelligence.api.app:app --host 127.0.0.1 --port 8000
 ```
 
-Open [Swagger UI](http://127.0.0.1:8000/docs) for request examples and schemas. [Health](http://127.0.0.1:8000/health) reports readiness and selected run IDs by domain. The service uses one prepared snapshot at startup and selects compatible offline runs. Environment variables can pin the snapshot and model runs. [Configuration, response fields, and error codes](docs/API.md)
+The Swagger UI at `/docs` presents schemas and examples. `/health/live` reports process liveness. `/health` reports analytical readiness and selected run IDs by domain. The service uses one prepared snapshot at startup and selects compatible offline runs. Environment variables can pin the snapshot and model runs. Household predictions are aggregated by default. [Configuration, response fields, and error codes](docs/API.md)
 
 ## Dashboard
 
@@ -144,6 +162,7 @@ With FastAPI listening on port 8000, launch the dashboard in a second terminal a
 uv run --locked python -m retail_intelligence.dashboard --server.address 127.0.0.1 --server.port 8501
 ```
 
+Set `RETAIL_API_URL` when the dashboard needs a different API base URL. The six English views cover executive KPIs, demand forecasting, pricing, price scenarios, household intelligence, and growth. [Dashboard guide](docs/DASHBOARD.md)
 
 ## Docker setup
 
@@ -165,12 +184,20 @@ Copy the validated snapshot and completed run directories to the target host. Th
 
 The project is a Python modular monolith. The batch pipeline prepares Parquet and PostgreSQL. Analytics and model training run offline through modules in `src/retail_intelligence/`. FastAPI serves the prepared outputs and calls the pricing engine for on-demand scenarios. The English Streamlit dashboard uses those HTTP contracts. [Architecture and data flow](docs/ARCHITECTURE.md)
 
+| Location | Purpose |
+|---|---|
+| `src/retail_intelligence/` | Data validation, domain jobs, API and dashboard |
+| `sql/` | PostgreSQL schema, joins, and KPI reconciliation queries |
+| `tests/` | Synthetic fixtures and integration tests |
+| `deploy/` | Production configuration, proxy example and operational checks |
+| `docs/` | Domain methods, data definitions and deployment procedures |
+
 ## Limitations
 
 - The dataset observes a household panel from one retailer and uses relative time. Sales represent observed purchases and are affected by product availability and panel coverage.
 - Price and campaign estimates are observational. Scenario economics depend on an entered hypothetical unit cost and require a supported price profile.
 - Household value covers 90-day receipts. The inactivity model underestimated the average observed risk on the final temporal evaluation.
-- The Compose configuration and Nginx proxy were validated locally. Container builds and hosted GitHub Actions still require an environment with Docker.
+- Container smoke tests use a synthetic fixture on Linux. Host capacity and production network configuration require validation for the target VPS.
 
 ## Future improvements
 
@@ -178,3 +205,6 @@ The project is a Python modular monolith. The batch pipeline prepares Parquet an
 - Extend revenue modeling with longer follow-up and calibration monitoring. Add stock and cost data when available.
 - Add data-level access controls and deployment monitoring for multi-user operation.
 
+## License and dataset attribution
+
+The example analytics use Dunnhumby's The Complete Journey. Obtain the data directly from Dunnhumby and follow its applicable terms. The distribution contains source code and synthetic test inputs. A code license must be confirmed by the project rights holder before public distribution. [Dunnhumby Source Files](https://www.dunnhumby.com/source-files/) · [Dunnhumby terms](https://www.dunnhumby.com/terms-and-conditions/)

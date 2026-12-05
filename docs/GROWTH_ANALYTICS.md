@@ -52,4 +52,4 @@
 | `campaign_paired_changes.parquet` | کمپین کامل × معیار جفت‌شده |
 | `cohort_retention.png` و `summary.json` | نقشهٔ حرارتی، نسخهٔ داده، تنظیمات و شمارش‌های حسابرسی |
 
-[دستور اجرا](../README.md#growth-analytics) · [گزارش نتایج](../reports/phase7_growth_analytics.md)
+[دستور اجرا](../README.md#growth-analytics) · [خلاصهٔ نتایج](../README.md#evaluation-results)

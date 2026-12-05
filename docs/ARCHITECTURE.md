@@ -36,3 +36,14 @@ flowchart LR
 آماده‌سازی یک Snapshot یکسان، همان مسیر را برمی‌گرداند. بارگذاری مجدد Snapshot ثبت‌شده در PostgreSQL وضعیت `already_loaded` می‌دهد. اجراهای مدل و تحلیل، خروجی‌های Parquet و خلاصهٔ نسخه‌دار تولید می‌کنند. API هنگام شروع یک ترکیب سازگار از Snapshot و اجراها را انتخاب می‌کند. این تصمیم را می‌توان از طریق شناسهٔ اجرا تثبیت کرد تا نتیجهٔ رابط تکرارپذیر باشد. [قرارداد نسخه‌گذاری](API.md)
 
 مدل‌ها روی CPU آموزش می‌بینند و بذر، تنظیمات، پنجره‌ها و معیارها در خروجی‌های اجرا ثبت می‌شوند. در حالت معمول داشبورد نتایج آماده را نمایش می‌دهد. درخواست قیمت از پروفایل از پیش تحلیل‌شده و موتور سناریو برای محاسبهٔ محدود روز اجرا استفاده می‌کند. PostgreSQL برای بارگذاری، بررسی SQL و تطبیق تحلیلی به‌کار می‌رود. Compose سه فرایند را با اتصال داخلی، دادهٔ تحلیلی فقط‌خواندنی و Volume پایدار PostgreSQL اجرا می‌کند. [راهنمای استقرار](DEPLOYMENT.md)
+
+## نقاط ورود اصلی
+
+| مسیر | توابع |
+|---|---|
+| `data.prepare` و `data.postgres` | `prepare_snapshot`، `read_manifest`، `load_snapshot` |
+| `analytics.metrics` | `basket_totals`، `eligible_purchases`، `retail_kpis` |
+| `forecasting.pipeline` | `run_forecasting` |
+| `pricing.pipeline` و `pricing.scenario` | `run_pricing`، `simulate_price` |
+| `customers.pipeline` و `growth.pipeline` | `run_customer_analysis`، `run_growth_analysis` |
+| `api.app` و `dashboard.app` | `create_app`، `main` |
