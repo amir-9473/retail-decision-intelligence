@@ -107,10 +107,14 @@ def render_customer_summary(
     axis = axes[1, 1]
     bars = axis.bar(
         errors["model"].map(
-            {"recent_revenue": f"Past {config.revenue_days} days", "ridge": "Ridge"}
+            {
+                "recent_revenue": f"Past {config.revenue_days} days",
+                "ridge": "Ridge",
+                "lightgbm": "LightGBM",
+            }
         ),
         errors["mae_usd"],
-        color=["#7b8fa6", "#2561ad"],
+        color=["#7b8fa6", "#2561ad", "#087f75"],
     )
     axis.bar_label(bars, fmt="$%.2f", padding=4)
     axis.set(

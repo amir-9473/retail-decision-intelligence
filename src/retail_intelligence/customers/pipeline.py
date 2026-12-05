@@ -30,7 +30,12 @@ from retail_intelligence.customers.segmentation import (
     rfm_segments,
     segment_profiles,
 )
-from retail_intelligence.customers.value import RIDGE_ALPHA, evaluate_revenue
+from retail_intelligence.customers.value import BOOSTING_ROUNDS as REVENUE_ROUNDS
+from retail_intelligence.customers.value import (
+    RIDGE_ALPHA,
+    evaluate_revenue,
+    revenue_boosting_parameters,
+)
 from retail_intelligence.data.prepare import read_manifest
 
 
@@ -58,7 +63,7 @@ def run_customer_analysis(
         rfm_segments(latest), config.seed
     )
     churn_frames, churn = evaluate_churn(windows, latest, config)
-    revenue_frames, revenue = evaluate_revenue(windows, latest)
+    revenue_frames, revenue = evaluate_revenue(windows, latest, config)
 
     keys = ["household_key", "cutoff_day"]
     selected_risk = churn_frames["churn_scores"].loc[
@@ -127,6 +132,7 @@ def run_customer_analysis(
             "selected_model": churn["selected_model"],
             "selection_metric": "validation_average_precision",
             "threshold_metric": "validation_f1",
+            "calibration_selection": "validation_brier",
             "thresholds": churn["thresholds"],
             "sigmoid_calibrated": {
                 name: calibrator is not None
@@ -140,6 +146,8 @@ def run_customer_analysis(
             "selected_model": revenue["selected_model"],
             "selection_metric": "validation_mae",
             "ridge_alpha": RIDGE_ALPHA,
+            "lightgbm_parameters": revenue_boosting_parameters(config),
+            "rounds": REVENUE_ROUNDS,
             "metrics": _records(revenue_frames["revenue_metrics"]),
         },
     }
@@ -150,6 +158,7 @@ def run_customer_analysis(
         for name, table in frames.items():
             table.to_parquet(stage / f"{name}.parquet", index=False)
         churn["models"]["lightgbm"].save_model(str(stage / "churn_lightgbm.txt"))
+        revenue["lightgbm"].save_model(str(stage / "revenue_lightgbm.txt"))
         joblib.dump(
             {
                 "kmeans": clustering,

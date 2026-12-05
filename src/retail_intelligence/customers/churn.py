@@ -170,11 +170,16 @@ def evaluate_churn(
             _raw_probability(model, model_name, calibration, config.threads),
             calibration["inactive"],
         )
-        calibrators[model_name] = calibrator
         validation_raw = _raw_probability(model, model_name, validation, config.threads)
-        threshold = choose_threshold(
-            validation["inactive"], _apply_calibration(validation_raw, calibrator)
-        )
+        actual = validation["inactive"]
+        calibrated = _apply_calibration(validation_raw, calibrator)
+        if brier_score_loss(actual, calibrated) >= brier_score_loss(
+            actual, validation_raw
+        ):
+            calibrator = None
+            calibrated = validation_raw
+        calibrators[model_name] = calibrator
+        threshold = choose_threshold(actual, calibrated)
         thresholds[model_name] = threshold
         for split, frame in [("validation", validation), ("holdout", holdout)]:
             raw = _raw_probability(model, model_name, frame, config.threads)
