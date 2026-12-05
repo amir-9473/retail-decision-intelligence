@@ -92,16 +92,17 @@ def customers() -> None:
         st.caption(
             f"Probability of no purchase in the next {risk['horizon_days']} days of the observed retailer panel."
         )
-        st.subheader("Highest estimated inactivity risk")
-        st.dataframe(
-            risk["items"],
-            hide_index=True,
-            column_config={
-                "inactivity_risk": st.column_config.NumberColumn(
-                    "Inactivity risk", format="percent"
-                )
-            },
-        )
+        if risk["household_rows_exposed"]:
+            st.subheader("Highest estimated inactivity risk")
+            st.dataframe(
+                risk["items"],
+                hide_index=True,
+                column_config={
+                    "inactivity_risk": st.column_config.NumberColumn(
+                        "Inactivity risk", format="percent"
+                    )
+                },
+            )
         st.subheader("Model evaluation")
         st.dataframe(risk["metrics"], hide_index=True)
     with value:
@@ -126,16 +127,17 @@ def customers() -> None:
         st.caption(
             f"Forecast for {predicted['horizon_days']} days after study day {predicted['cutoff_day']}."
         )
-        st.subheader("Highest predicted receipts")
-        st.dataframe(
-            predicted["items"],
-            hide_index=True,
-            column_config={
-                "predicted_revenue_usd": st.column_config.NumberColumn(
-                    "Forecast receipts (USD)", format="dollar"
-                )
-            },
-        )
+        if predicted["household_rows_exposed"]:
+            st.subheader("Highest predicted receipts")
+            st.dataframe(
+                predicted["items"],
+                hide_index=True,
+                column_config={
+                    "predicted_revenue_usd": st.column_config.NumberColumn(
+                        "Forecast receipts (USD)", format="dollar"
+                    )
+                },
+            )
         st.subheader("Model evaluation")
         st.dataframe(predicted["metrics"], hide_index=True)
 

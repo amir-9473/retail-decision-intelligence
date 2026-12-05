@@ -65,7 +65,9 @@ def test_price_simulator_submits_a_hypothetical_cost_and_displays_refusal(monkey
         if payload["unit_cost"] == "0.79":
             request = ScenarioRequest(
                 **{
-                    name: int(value) if name == "product_id" else Decimal(value)
+                    name: Decimal(value)
+                    if name not in ("product_id", "objective")
+                    else value
                     for name, value in payload.items()
                 }
             )

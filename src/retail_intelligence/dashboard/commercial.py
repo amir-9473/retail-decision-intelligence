@@ -150,6 +150,26 @@ def forecast() -> None:
                 connectgaps=False,
             )
         )
+        intervals = data["intervals"]
+        if intervals:
+            weeks = [row["target_week"] for row in intervals]
+            figure.add_scatter(
+                x=weeks,
+                y=[row["p10"] for row in intervals],
+                mode="lines",
+                line={"width": 0},
+                showlegend=False,
+                hoverinfo="skip",
+            )
+            figure.add_scatter(
+                x=weeks,
+                y=[row["p90"] for row in intervals],
+                mode="lines",
+                line={"width": 0},
+                fill="tonexty",
+                fillcolor="rgba(8, 127, 117, 0.18)",
+                name="P10–P90 interval",
+            )
         future = pd.DataFrame(data["forecasts"])
         for model, rows in future.groupby("model", sort=False):
             if model == selected or show_baselines:
@@ -164,12 +184,14 @@ def forecast() -> None:
                     },
                 )
         figure.update_layout(
-            xaxis_title="Source week", yaxis_title="Observed quantity (units)"
+            xaxis_title="Source week", yaxis_title="Sales quantity (units)"
         )
         chart(figure, key="demand_forecast", height=350)
-        st.caption(
-            "The series shows observed sales quantities. The current forecast output provides point predictions."
-        )
+        if intervals:
+            st.caption(
+                "The P10–P90 band uses historical validation errors by forecast horizon. "
+                "Observed coverage varies by horizon."
+            )
     st.subheader("Temporal evaluation")
     metrics = pd.DataFrame(data["metrics"])
     if not metrics.empty:
@@ -312,6 +334,8 @@ def simulator() -> None:
         margin = third.number_input(
             "Min. gross margin (%)", min_value=0, max_value=99, value=20
         )
+        objectives = {"Gross profit": "gross_profit", "Revenue": "revenue"}
+        objective = st.selectbox("Maximize", objectives)
         submitted = st.form_submit_button("Evaluate scenario", type="primary")
     key = f"scenario_result_{product}"
     if submitted:
@@ -329,6 +353,7 @@ def simulator() -> None:
                 "maximum_price": str(upper),
                 "maximum_change": str(change / 100),
                 "minimum_margin": str(margin / 100),
+                "objective": objectives[objective],
             },
         )
     result = st.session_state.get(key)
@@ -343,26 +368,43 @@ def simulator() -> None:
             st.markdown(f"- {reason.replace('_', ' ').capitalize()}")
         return
     candidate = result["candidate"]
+    baseline = result["current"]
     cols = st.columns(4)
-    cols[0].metric("Scenario price", dollars(candidate["price"]), border=True)
+    cols[0].metric(
+        "Scenario price",
+        dollars(candidate["price"]),
+        delta=dollars(candidate["price"] - baseline["price"]),
+        delta_color="off",
+        border=True,
+    )
     cols[1].metric(
         "Estimated demand", f"{candidate['expected_quantity']:,.1f}", border=True
     )
     cols[2].metric(
-        "Estimated revenue", dollars(candidate["expected_revenue"]), border=True
+        "Estimated revenue",
+        dollars(candidate["expected_revenue"]),
+        delta=dollars(candidate["expected_revenue"] - baseline["expected_revenue"]),
+        border=True,
     )
     cols[3].metric(
         "Estimated gross profit",
         dollars(candidate["expected_gross_profit"]),
+        delta=dollars(
+            candidate["expected_gross_profit"] - baseline["expected_gross_profit"]
+        ),
         border=True,
     )
     grid = pd.DataFrame(result["grid"])
+    revenue = result["objective"] == "revenue"
+    metric = "expected_revenue" if revenue else "expected_gross_profit"
+    label = "Revenue" if revenue else "Gross profit"
+    sensitivity = "revenue" if revenue else "gross_profit"
     with st.container(border=True):
-        st.subheader("Price and estimated gross profit")
+        st.subheader(f"Price and estimated {label.lower()}")
         figure = go.Figure(
             go.Scatter(
                 x=grid["price"].tolist(),
-                y=grid["expected_gross_profit"].tolist(),
+                y=grid[metric].tolist(),
                 mode="lines+markers",
                 name="Feasible prices",
                 line={"color": TEAL},
@@ -370,16 +412,22 @@ def simulator() -> None:
         )
         figure.add_scatter(
             x=[candidate["price"]],
-            y=[candidate["expected_gross_profit"]],
+            y=[candidate[metric]],
             mode="markers",
             marker={"color": AMBER, "size": 12},
             name="Scenario price",
         )
         figure.update_layout(
-            xaxis_title="Price per unit (USD)", yaxis_title="Gross profit (USD)"
+            xaxis_title="Price per unit (USD)", yaxis_title=f"{label} (USD)"
         )
         chart(figure, key="scenario_profit")
         support = result["feasible_price_bounds"]
         st.caption(
             f"Feasible price bounds {dollars(support[0])} to {dollars(support[1])} · Gross margin {percent(candidate['gross_margin'])} · Hypothetical cost {dollars(result['hypothetical_unit_cost'])}"
+        )
+        st.caption(
+            f"At the scenario price, {label.lower()} sensitivity to the elasticity limits "
+            f"is {dollars(candidate[f'{sensitivity}_sensitivity_low'])} to "
+            f"{dollars(candidate[f'{sensitivity}_sensitivity_high'])}. "
+            "Changes are relative to the entered current price."
         )
