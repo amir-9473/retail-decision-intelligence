@@ -277,7 +277,9 @@ def paths(tmp_path: Path) -> tuple[Path, Path, dict]:
 
 @pytest.fixture
 def client(paths):
-    with TestClient(create_app(ArtifactStore(*paths[:2]))) as api:
+    with TestClient(
+        create_app(ArtifactStore(*paths[:2], expose_household_rows=True))
+    ) as api:
         yield api
 
 
@@ -289,6 +291,7 @@ def test_health_and_openapi(client):
     methods = client.get("/openapi.json").json()["paths"]
     expected = {
         "/health": "get",
+        "/health/live": "get",
         "/products": "get",
         "/analytics/overview": "get",
         "/analytics/sales": "get",
@@ -342,8 +345,39 @@ def test_forecast_unknown_and_nullable_history(client):
     assert result["history"][1]["sales_quantity"] is None
     assert result["forecasts"][0]["is_selected_model"]
     assert result["metrics"][0]["mase"] is None
+    assert result["intervals"] == [] and result["interval_method"] is None
     assert client.get("/forecast/999").status_code == 404
     assert client.get("/forecast/0").status_code == 422
+
+
+def test_forecast_intervals_and_private_customer_defaults(paths):
+    data, root, runs = paths
+    directory = runs["forecasting"]
+    summary = directory / "summary.json"
+    metadata = json.loads(summary.read_text(encoding="utf-8"))
+    summary.write_text(
+        json.dumps({**metadata, "interval_method": "validation residual quantiles"}),
+        encoding="utf-8",
+    )
+    _write_rows(
+        directory / "forecast_intervals.parquet",
+        [
+            {
+                "product_id": 101,
+                "target_week": 103,
+                "horizon": 2,
+                "p10": 3.0,
+                "p50": 5.0,
+                "p90": 8.0,
+            }
+        ],
+    )
+    with TestClient(create_app(ArtifactStore(data, root))) as api:
+        assert api.get("/forecast/101").json()["intervals"][0]["p90"] == 8.0
+        for endpoint in ("churn", "value"):
+            result = api.get(f"/customers/{endpoint}?segment=Loyal").json()
+            assert result["total"] == 2 and result["items"] == []
+            assert result["household_rows_exposed"] is False
 
 
 def test_pricing_candidate_refusal_and_invalid_input(client):
@@ -354,6 +388,11 @@ def test_pricing_candidate_refusal_and_invalid_input(client):
     assert result["status"] == "scenario_candidate"
     assert result["candidate"]["price"] == 2.20
     assert result["grid"][0]["price"] == 1.80
+    result = client.post(
+        "/pricing/optimize", json={**PRICE_BODY, "objective": "revenue"}
+    ).json()
+    assert result["objective"] == "revenue"
+    assert result["candidate"]["price"] == 1.80
     precise = client.post(
         "/pricing/optimize", json={**PRICE_BODY, "current_price": "2.00001"}
     )
@@ -405,6 +444,7 @@ def test_latest_customer_scores_filter_before_pagination(client):
 
 def test_missing_snapshot_and_missing_artifact_are_actionable(paths, tmp_path):
     with TestClient(create_app(ArtifactStore(tmp_path / "missing", paths[1]))) as api:
+        assert api.get("/health/live").json() == {"status": "alive"}
         assert api.get("/health").status_code == 503
         assert "prepare" in api.get("/products").json()["detail"]["message"]
     paths[2]["forecasting"].joinpath("forecasts.parquet").unlink()

@@ -69,7 +69,9 @@ class ArtifactStore:
         snapshot_id: str | None = None,
         run_ids: dict[Domain, str] | None = None,
         analytics_mode: str = "parquet",
+        expose_household_rows: bool = False,
     ) -> None:
+        self.expose_household_rows = expose_household_rows
         self.snapshot: Path | None = None
         self.snapshot_error = ""
         self.runs: dict[Domain, Run] = {}
@@ -102,6 +104,7 @@ class ArtifactStore:
             snapshot_id=os.getenv("RETAIL_SNAPSHOT_ID") or None,
             run_ids=pins,
             analytics_mode=os.getenv("RETAIL_ANALYTICS_MODE", "parquet"),
+            expose_household_rows=os.getenv("RETAIL_EXPOSE_HOUSEHOLD_ROWS") == "true",
         )
 
     @staticmethod
@@ -186,6 +189,19 @@ class ArtifactStore:
                 for name in REQUIRED_TABLES[domain]:
                     with pq.ParquetFile(path / f"{name}.parquet"):
                         pass
+                if domain == "forecasting" and metadata.get("interval_method"):
+                    with pq.ParquetFile(
+                        path / "forecast_intervals.parquet"
+                    ) as intervals:
+                        if not {
+                            "product_id",
+                            "target_week",
+                            "horizon",
+                            "p10",
+                            "p50",
+                            "p90",
+                        }.issubset(intervals.schema_arrow.names):
+                            raise ValueError("Invalid forecast interval schema")
             except (OSError, ValueError, KeyError, TypeError):
                 continue
             return Run(path, run_id, metadata)

@@ -34,7 +34,7 @@ def churn(store: Store, params: Annotated[s.CustomerQuery, Query()]) -> dict:
     meta = store.require_run("customers").summary
     return {
         **source_metadata(store, "customers"),
-        **page(scores, params),
+        **_household_page(store, scores, params),
         "cutoff_day": meta["latest_cutoff"],
         "horizon_days": meta["configuration"]["inactivity_days"],
         "selected_model": meta["churn"]["selected_model"],
@@ -53,7 +53,7 @@ def customer_value(store: Store, params: Annotated[s.CustomerQuery, Query()]) ->
     values = scores["predicted_revenue_usd"]
     return {
         **source_metadata(store, "customers"),
-        **page(scores, params),
+        **_household_page(store, scores, params),
         "cutoff_day": meta["latest_cutoff"],
         "horizon_days": meta["configuration"]["revenue_days"],
         "selected_model": meta["revenue"]["selected_model"],
@@ -122,3 +122,17 @@ def _customer_scores(
         filters=filters,
     )
     return frame.sort_values([order, "household_key"], ascending=[False, True])
+
+
+def _household_page(
+    store: ArtifactStore, scores: pd.DataFrame, params: s.CustomerQuery
+) -> dict:
+    if store.expose_household_rows:
+        return {**page(scores, params), "household_rows_exposed": True}
+    return {
+        "total": len(scores),
+        "limit": params.limit,
+        "offset": params.offset,
+        "items": [],
+        "household_rows_exposed": False,
+    }

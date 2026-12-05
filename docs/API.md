@@ -19,6 +19,7 @@ uv run --locked uvicorn retail_intelligence.api.app:app --host 127.0.0.1 --port 
 | `RETAIL_ARTIFACT_ROOT` | `artifacts` |
 | `RETAIL_SNAPSHOT_ID` | وقتی یک Snapshot وجود دارد همان نسخه انتخاب می‌شود. در صورت وجود چند نسخه، شناسهٔ ۶۴رقمی هگز را تعیین کنید. |
 | `RETAIL_ANALYTICS_MODE` | `parquet`. برای خروجی تطبیق‌یافته با PostgreSQL می‌توان آن را `postgres` گذاشت. |
+| `RETAIL_EXPOSE_HOUSEHOLD_ROWS` | پیش‌فرض خاموش است. مقدار `true` فقط برای استقرار خصوصی با دسترسی محدود به API. |
 | `RETAIL_FORECASTING_RUN_ID`، `RETAIL_PRICING_RUN_ID`، `RETAIL_CUSTOMERS_RUN_ID`، `RETAIL_GROWTH_RUN_ID` | جدیدترین اجرای کامل و سازگار بر اساس زمان ثبت `summary.json`. برای بازتولید پاسخ از شناسهٔ ۳۲رقمی هگز استفاده کنید. |
 
 اجرای کامل شامل `summary.json` با شناسهٔ Snapshot مطابق و فایل‌های Parquet موردنیاز API با متادیتای قابل خواندن است. در صورت وجود تنها خروجی پیش‌بینی قدیمی، مسیر مستقیم زیر پوشهٔ Snapshot با شناسهٔ `legacy` پذیرفته می‌شود. برای انتخاب اجرای جدید پس از تولید آفلاین، سرویس را دوباره راه‌اندازی کنید. API خروجی تطبیق‌یافتهٔ PostgreSQL را از فایل‌های مرحلهٔ تحلیل خرده‌فروشی می‌خواند.
@@ -28,10 +29,11 @@ uv run --locked uvicorn retail_intelligence.api.app:app --host 127.0.0.1 --port 
 | مسیر | پارامترها و پاسخ |
 |---|---|
 | `GET /health` | آمادگی Snapshot و هر حوزه به همراه شناسهٔ اجرا. اگر منبع موردنیاز غایب باشد، پاسخ `503` وضعیت `degraded` دارد. |
+| `GET /health/live` | پاسخ `200` با وضعیت `alive` برای پردازش در حال اجرا. |
 | `GET /products` | کاتالوگ با `scope=catalog\|forecast\|pricing`، جست‌وجوی لفظی `q` و فیلتر `department`. دامنهٔ قیمت محصولات منتخب مدل قیمت، و دامنهٔ پیش‌بینی محصولات هم‌گروه پیش‌بینی را برمی‌گرداند. |
 | `GET /analytics/overview` | KPI کل، تعداد محصولات و دسته‌های اول بر اساس دریافتی فروشنده. `category_limit` بین ۱ و ۵۰ است. |
 | `GET /analytics/sales` | سری فروش با `grain=day\|week\|period_28d` و محدودهٔ شامل ابتدا و انتهای `start_period` و `end_period`. |
-| `GET /forecast/{product_id}` | مقدار هفتگی مشاهده‌شده، نقطه‌های آینده برای مدل‌ها، مدل منتخب و معیارهای ارزیابی همان محصول. مقادیر مشاهده‌نشده `null` هستند. |
+| `GET /forecast/{product_id}` | مقدار هفتگی مشاهده‌شده، نقطه‌های آینده برای مدل‌ها، مدل منتخب و معیارهای ارزیابی همان محصول. اجراهای دارای بازه، صدک‌های ۱۰، ۵۰ و ۹۰ و روش ساخت بازه را نیز برمی‌گردانند. |
 | `GET /pricing/{product_id}` | تاریخچهٔ قیمت مؤثر، فروش و تخفیف، برآوردهای کشش، پوشش پروموشن و پروفایل امکان‌پذیری سناریو. |
 | `POST /pricing/optimize` | سناریو با هزینهٔ فرضی هر واحد، محدودیت تغییر و حاشیهٔ سود. اگر درخواست معتبر باشد و شرایط سناریو برقرار نباشد، پاسخ `200` با `status=no_candidate` و دلیل برمی‌گردد. |
 | `GET /customers/segments` | پروفایل‌های RFM و K-means و روز برش. |
@@ -41,6 +43,8 @@ uv run --locked uvicorn retail_intelligence.api.app:app --host 127.0.0.1 --port 
 | `GET /growth/campaigns` | خلاصهٔ کمپین‌ها. با `campaign` می‌توان جزئیات پنجره‌ها و مقایسهٔ جفت‌شدهٔ همان کمپین را گرفت. |
 
 فهرست‌های صفحه‌بندی‌شده `total`، `offset`، `limit` و `items` دارند. `limit` بین ۱ و ۵۰۰ و مقدار پیش‌فرض ۱۰۰ است. `total` بعد از فیلتر و پیش از صفحه‌بندی محاسبه می‌شود. خلاصهٔ مجموعهٔ امتیازهای خانوار بر همین جمعیت فیلتر‌شده محاسبه می‌شود. ارقام با پسوند `_cents` سنت و با پسوند `_usd` دلار هستند. سهم‌ها و احتمال‌ها در مقیاس صفر تا یک ارائه می‌شوند. هفته و روز از تقویم نسبی منبع می‌آیند.
+
+وقتی `household_rows_exposed=false` است، `items` در مسیرهای امتیاز خانوار خالی است و خلاصهٔ بخش همچنان ارائه می‌شود. گزینهٔ محیطی کنترلی برای انتشار ردیف‌هاست و احراز هویت باید در لایهٔ استقرار خصوصی انجام شود.
 
 ## نمونهٔ سناریوی قیمت
 
@@ -55,6 +59,7 @@ $body = @{
     unit_cost = '0.80'
     maximum_change = '0.15'
     minimum_margin = '0.20'
+    objective = 'revenue'
 } | ConvertTo-Json
 Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8000/pricing/optimize' `
     -ContentType 'application/json' -Body $body

@@ -66,10 +66,21 @@ async def _response_error(
 
 
 @service_router.get(
+    "/health/live",
+    response_model=s.Liveness,
+    tags=["Service"],
+    summary="Check whether the API process is responding",
+)
+def liveness() -> dict:
+    return {"status": "alive"}
+
+
+@service_router.get(
     "/health",
     response_model=s.Health,
     responses={503: {"model": s.Health}},
     tags=["Service"],
+    summary="Check whether the offline analytical outputs are ready",
 )
 def health(store: Store, response: Response) -> dict:
     states = {
@@ -83,6 +94,8 @@ def health(store: Store, response: Response) -> dict:
         ready = run is not None and all(
             (run.directory / f"{name}.parquet").is_file() for name in names
         )
+        if ready and domain == "forecasting" and run.summary.get("interval_method"):
+            ready = (run.directory / "forecast_intervals.parquet").is_file()
         states[domain] = {
             "ready": ready,
             "run_id": run.run_id if run else None,

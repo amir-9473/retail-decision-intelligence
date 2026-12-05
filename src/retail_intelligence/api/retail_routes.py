@@ -105,6 +105,16 @@ def forecast(store: Store, product_id: s.EntityId) -> dict:
     history = store.table("forecasting", "weekly_panel", filters=filters)
     metrics = store.table("forecasting", "metrics_by_product", filters=filters)
     meta = store.require_run("forecasting").summary
+    interval_method = meta.get("interval_method")
+    intervals = (
+        records(
+            store.table(
+                "forecasting", "forecast_intervals", filters=filters
+            ).sort_values("target_week")
+        )
+        if interval_method
+        else []
+    )
     return {
         **source_metadata(store, "forecasting"),
         "product_id": product_id,
@@ -113,6 +123,8 @@ def forecast(store: Store, product_id: s.EntityId) -> dict:
         "history": records(history.sort_values("week_no")),
         "forecasts": records(future.sort_values(["target_week", "model"])),
         "metrics": records(metrics),
+        "interval_method": interval_method,
+        "intervals": intervals,
     }
 
 

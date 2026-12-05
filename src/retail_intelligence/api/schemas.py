@@ -5,7 +5,7 @@ from typing import Annotated, Generic, Literal, Self, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from retail_intelligence.pricing.scenario import ScenarioRequest
+from retail_intelligence.pricing.scenario import Objective, ScenarioRequest
 
 Row = TypeVar("Row")
 EntityId = Annotated[int, Field(gt=0, le=2_147_483_647)]
@@ -52,6 +52,10 @@ class Health(APIModel):
     status: Literal["ready", "degraded"]
     snapshot_id: str | None
     artifacts: dict[str, ArtifactState]
+
+
+class Liveness(APIModel):
+    status: Literal["alive"]
 
 
 class ProductQuery(PageQuery):
@@ -153,6 +157,15 @@ class ForecastMetric(APIModel):
     rmse: float | None
     wape: float | None
     mase: float | None
+    bias: float | None = None
+
+
+class ForecastInterval(APIModel):
+    target_week: int
+    horizon: int
+    p10: float
+    p50: float
+    p90: float
 
 
 class Forecast(Source):
@@ -162,6 +175,8 @@ class Forecast(Source):
     history: list[ForecastHistory]
     forecasts: list[ForecastPoint]
     metrics: list[ForecastMetric]
+    intervals: list[ForecastInterval]
+    interval_method: str | None
 
 
 class WeeklyPrice(APIModel):
@@ -230,6 +245,7 @@ class PriceRequest(APIModel):
     minimum_price: Decimal = Field(gt=0)
     maximum_price: Decimal = Field(gt=0)
     unit_cost: Decimal = Field(ge=0, description="Hypothetical cost per unit.")
+    objective: Objective = "gross_profit"
     maximum_change: Decimal = Field(
         ge=0,
         le=1,
@@ -258,6 +274,10 @@ class ScenarioEconomics(APIModel):
     gross_margin: float
     quantity_sensitivity_low: float
     quantity_sensitivity_high: float
+    revenue_sensitivity_low: float
+    revenue_sensitivity_high: float
+    gross_profit_sensitivity_low: float
+    gross_profit_sensitivity_high: float
 
 
 class ScenarioReference(APIModel):
@@ -274,6 +294,7 @@ class PriceResult(Source):
     price_basis: str
     quantity_period: str
     hypothetical_unit_cost: float
+    objective: Objective
     status: Literal["no_candidate", "scenario_candidate"]
     reasons: list[str]
     candidate: ScenarioEconomics | None
@@ -366,6 +387,7 @@ class CustomerPage(Page[Row], Generic[Row]):
     cutoff_day: int
     horizon_days: int
     selected_model: str
+    household_rows_exposed: bool
 
 
 class Churn(CustomerPage[ChurnScore]):
