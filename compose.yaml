@@ -27,6 +27,7 @@ services:
       RETAIL_PRICING_RUN_ID: ${RETAIL_PRICING_RUN_ID:-}
       RETAIL_CUSTOMERS_RUN_ID: ${RETAIL_CUSTOMERS_RUN_ID:-}
       RETAIL_GROWTH_RUN_ID: ${RETAIL_GROWTH_RUN_ID:-}
+      RETAIL_EXPOSE_HOUSEHOLD_ROWS: ${RETAIL_EXPOSE_HOUSEHOLD_ROWS:-false}
       OPENBLAS_NUM_THREADS: ${RETAIL_COMPUTE_THREADS:-2}
       OMP_NUM_THREADS: ${RETAIL_COMPUTE_THREADS:-2}
     ports:
@@ -45,7 +46,7 @@ services:
         bind:
           create_host_path: false
     healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=4).close()"]
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/live', timeout=4).close()"]
       interval: 15s
       timeout: 6s
       retries: 4

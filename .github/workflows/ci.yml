@@ -54,22 +54,37 @@ jobs:
       RETAIL_DB_PASSWORD: disposable_ci_only
       RETAIL_API_PORT: "18080"
       RETAIL_DASHBOARD_PORT: "18501"
+      RETAIL_PROCESSED_DIR: ./data/interim/ci-fixture/processed
+      RETAIL_ARTIFACT_DIR: ./data/interim/ci-fixture/artifacts
     steps:
       - uses: actions/checkout@v4
       - name: Build and start the Compose stack
         run: |
-          mkdir -p data/processed artifacts
+          mkdir -p "$RETAIL_PROCESSED_DIR" "$RETAIL_ARTIFACT_DIR"
           docker compose config --quiet
           docker compose build api
           docker compose up -d --wait db
           docker compose up -d
       - name: Check startup with an empty fixture directory
         run: |
-          curl --fail --retry 20 --retry-all-errors --retry-delay 2 --max-time 5 +            http://127.0.0.1:18080/openapi.json -o /tmp/retail-openapi.json
-          curl --fail --retry 20 --retry-all-errors --retry-delay 2 --max-time 5 +            http://127.0.0.1:18501/_stcore/health
-          response_code="$(curl --silent --show-error --output /tmp/retail-health.json --write-out '%{http_code}' +            http://127.0.0.1:18080/health)"
+          curl --fail --retry 20 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:18080/openapi.json -o /tmp/retail-openapi.json
+          curl --fail --max-time 5 http://127.0.0.1:18080/health/live
+          curl --fail --retry 20 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:18501/_stcore/health
+          response_code="$(curl --silent --show-error --max-time 5 --output /tmp/retail-health.json --write-out '%{http_code}' http://127.0.0.1:18080/health)"
           test "$response_code" = 503
+          python -c "import json; assert json.load(open('/tmp/retail-health.json'))['status'] == 'degraded'"
           docker compose exec -T db pg_isready -U retail_app -d retail_intelligence
+          test "$(docker compose exec -T api id -u)" = 10001
+          test "$(docker compose exec -T dashboard id -u)" = 10001
+          docker image inspect retail-intelligence:local --format 'App image bytes {{.Size}}'
+      - name: Check readiness with a synthetic snapshot
+        run: |
+          docker compose run --rm --no-deps --user "$(id -u):$(id -g)" -v "$PWD:/workspace" api python /workspace/tests/synthetic_artifacts.py /workspace/data/interim/ci-fixture
+          docker compose restart api
+          curl --fail --retry 20 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:18080/health -o /tmp/retail-health.json
+          curl --fail --max-time 5 http://127.0.0.1:18080/analytics/overview -o /tmp/retail-overview.json
+          python -c "import json; assert json.load(open('/tmp/retail-health.json'))['status'] == 'ready'; assert json.load(open('/tmp/retail-overview.json'))['overall']['sales_revenue_cents'] == 2500"
+          docker compose up -d --wait --wait-timeout 60
       - name: Show logs on failure
         if: failure()
         run: docker compose logs --no-color
