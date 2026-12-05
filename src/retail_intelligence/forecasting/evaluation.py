@@ -9,6 +9,14 @@ from retail_intelligence.forecasting.models import fit_global_model, sample_sari
 from retail_intelligence.forecasting.panel import ForecastConfig
 
 MAIN_MODELS = ["seasonal_naive", "moving_average", "lightgbm"]
+BENCHMARK_MODELS = [*MAIN_MODELS, "last_observation", "average_ensemble"]
+ABLATION_PREDICTORS = [
+    feature
+    for feature in FEATURES
+    if not feature.startswith(
+        ("paid_price", "discount", "promotion", "display", "mailer")
+    )
+]
 PREDICTION_KEYS = ["product_id", "origin_week", "target_week", "horizon"]
 
 
@@ -27,16 +35,17 @@ def predict_main_models(
         *PREDICTION_KEYS,
         "actual",
         "seasonal_used_fallback",
-        "moving_average",
-        "seasonal_naive",
     ]
     wide = cases[columns].copy()
+    for model in ("moving_average", "seasonal_naive", "last_observation"):
+        wide[model] = cases[model]
     wide["lightgbm"] = np.maximum(
         0, booster.predict(cases[FEATURES], num_threads=config.threads)
     )
+    wide["average_ensemble"] = 0.5 * (wide["moving_average"] + wide["lightgbm"])
     return wide.melt(
-        id_vars=columns[:-2],
-        value_vars=MAIN_MODELS,
+        id_vars=columns,
+        value_vars=BENCHMARK_MODELS,
         var_name="model",
         value_name="prediction",
     )
@@ -64,6 +73,25 @@ def backtest(
                 mase_scale=main["product_id"].map(_scale_before_origin(panel, origin)),
             )
         )
+        if split == "validation":
+            ablated, _ = fit_global_model(
+                features, origin, config, predictors=ABLATION_PREDICTORS
+            )
+            estimates = np.maximum(
+                0,
+                ablated.predict(cases[ABLATION_PREDICTORS], num_threads=config.threads),
+            )
+            forecasts.append(
+                cases[[*PREDICTION_KEYS, "actual"]].assign(
+                    prediction=estimates,
+                    split=split,
+                    model="lightgbm_without_commercial",
+                    mase_scale=cases["product_id"].map(
+                        _scale_before_origin(panel, origin)
+                    ),
+                    seasonal_used_fallback=False,
+                )
+            )
         folds.append(
             {
                 "split": split,
@@ -116,6 +144,7 @@ def error_metrics(
         "mase_rows": int(usable_scale.sum()),
         "mae": float(absolute.mean()) if len(error) else None,
         "rmse": float(np.sqrt(error.pow(2).mean())) if len(error) else None,
+        "bias": float(-error.mean()) if len(error) else None,
         "wape": float(absolute.sum() / denominator) if denominator > 0 else None,
         "mase": float((absolute.loc[usable_scale] / scale.loc[usable_scale]).mean())
         if usable_scale.any()
@@ -149,17 +178,56 @@ def common_sarima_rows(predictions: pd.DataFrame) -> pd.DataFrame:
     return available.merge(common, on=PREDICTION_KEYS, validate="many_to_one")
 
 
-def choose_on_validation(metrics: pd.DataFrame) -> str:
+def choose_on_validation(metrics: pd.DataFrame, models: list[str] = MAIN_MODELS) -> str:
     """Select a main-cohort model by validation WAPE, never the holdout scores."""
     candidates = metrics.loc[
         metrics["split"].eq("validation")
-        & metrics["model"].isin(MAIN_MODELS)
+        & metrics["model"].isin(models)
         & metrics["wape"].notna()
     ].set_index("model")
     if (
-        set(candidates.index) != set(MAIN_MODELS)
+        set(candidates.index) != set(models)
         or candidates["scored_rows"].nunique() != 1
         or not candidates["scored_rows"].eq(candidates["observed_targets"]).all()
     ):
         raise ValueError("The main models must have comparable validation coverage")
-    return min(MAIN_MODELS, key=lambda model: candidates.loc[model, "wape"])
+    return min(models, key=lambda model: candidates.loc[model, "wape"])
+
+
+def residual_quantiles(predictions: pd.DataFrame, selected: str) -> pd.DataFrame:
+    """Estimate horizon-specific offsets using observed validation errors only."""
+    data = predictions.loc[
+        predictions["split"].eq("validation") & predictions["model"].eq(selected)
+    ].dropna(subset=["actual", "prediction"])
+    residuals = data.assign(residual=data["actual"] - data["prediction"])
+    groups = residuals.groupby("horizon")["residual"]
+    counts = groups.size()
+    offsets = groups.quantile([0.1, 0.5, 0.9]).unstack()
+    offsets.columns = ["p10_offset", "p50_offset", "p90_offset"]
+    return offsets.loc[counts.ge(20)].assign(calibration_rows=counts).reset_index()
+
+
+def apply_quantiles(points: pd.DataFrame, offsets: pd.DataFrame) -> pd.DataFrame:
+    frame = points.merge(offsets, on="horizon", how="left", validate="many_to_one")
+    for name in ("p10", "p50", "p90"):
+        frame[name] = (frame["prediction"] + frame[f"{name}_offset"]).clip(lower=0)
+    return frame.drop(columns=["p10_offset", "p50_offset", "p90_offset"])
+
+
+def quantile_metrics(comparison: pd.DataFrame) -> pd.DataFrame:
+    observed = comparison.dropna(subset=["actual", "p10", "p50", "p90"])
+    observed = observed.assign(
+        covered=observed["actual"].between(observed["p10"], observed["p90"]),
+        width=observed["p90"] - observed["p10"],
+    )
+    for name, alpha in (("p10", 0.1), ("p50", 0.5), ("p90", 0.9)):
+        error = observed["actual"] - observed[name]
+        observed[f"pinball_{name}"] = np.maximum(alpha * error, (alpha - 1) * error)
+    return observed.groupby("horizon", as_index=False).agg(
+        scored_rows=("covered", "size"),
+        coverage=("covered", "mean"),
+        mean_width=("width", "mean"),
+        pinball_p10=("pinball_p10", "mean"),
+        pinball_p50=("pinball_p50", "mean"),
+        pinball_p90=("pinball_p90", "mean"),
+    )

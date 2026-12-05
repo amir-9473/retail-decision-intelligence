@@ -7,12 +7,14 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from matplotlib.ticker import PercentFormatter
 
-from retail_intelligence.forecasting.evaluation import MAIN_MODELS
+from retail_intelligence.forecasting.evaluation import BENCHMARK_MODELS
 
 MODEL_LABELS = {
     "seasonal_naive": "Seasonal naive",
     "moving_average": "Moving average",
     "lightgbm": "LightGBM",
+    "last_observation": "Last observed",
+    "average_ensemble": "Ensemble",
 }
 
 
@@ -39,11 +41,11 @@ def render_forecast(
         axis.set_axisbelow(True)
 
     score = (
-        metrics.loc[metrics["model"].isin(MAIN_MODELS)]
+        metrics.loc[metrics["model"].isin(BENCHMARK_MODELS)]
         .pivot(index="model", columns="split", values="wape")
-        .reindex(MAIN_MODELS)
+        .reindex(BENCHMARK_MODELS)
     )
-    positions = list(range(len(MAIN_MODELS)))
+    positions = list(range(len(BENCHMARK_MODELS)))
     axes[0].bar(
         [x - 0.18 for x in positions],
         score["validation"],
@@ -56,14 +58,15 @@ def render_forecast(
         score["holdout"],
         0.35,
         color="#2561ad",
-        label="Final holdout",
+        label="Historical comparison",
     )
     axes[0].set(
         title="Forecast error on the full cohort",
         ylabel="WAPE (lower is better)",
         xticks=positions,
-        xticklabels=[MODEL_LABELS[model] for model in MAIN_MODELS],
+        xticklabels=[MODEL_LABELS[model] for model in BENCHMARK_MODELS],
     )
+    axes[0].tick_params(axis="x", labelrotation=15)
     axes[0].yaxis.set_major_formatter(PercentFormatter(1))
     axes[0].set_ylim(bottom=0)
     axes[0].legend(frameon=False, fontsize=9)

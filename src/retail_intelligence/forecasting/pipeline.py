@@ -8,10 +8,15 @@ from uuid import uuid4
 
 from retail_intelligence.data.prepare import read_manifest
 from retail_intelligence.forecasting.evaluation import (
+    ABLATION_PREDICTORS,
+    BENCHMARK_MODELS,
+    apply_quantiles,
     backtest,
     choose_on_validation,
     common_sarima_rows,
     predict_main_models,
+    quantile_metrics,
+    residual_quantiles,
     score_groups,
 )
 from retail_intelligence.forecasting.features import FEATURES, build_features
@@ -44,7 +49,7 @@ def run_forecasting(snapshot: Path, output_root: Path, config: ForecastConfig) -
         panel, features, cohort, origins, config
     )
     metrics = score_groups(predictions, ["split", "model"])
-    selected = choose_on_validation(metrics)
+    selected = choose_on_validation(metrics, BENCHMARK_MODELS)
     sample = common_sarima_rows(predictions)
     sample_metrics = score_groups(sample, ["split", "model"])
     holdout_cases = features.loc[features["origin_week"].eq(origins[-1])]
@@ -59,6 +64,27 @@ def run_forecasting(snapshot: Path, output_root: Path, config: ForecastConfig) -
         columns="actual"
     )
     future["is_selected_model"] = future["model"].eq(selected)
+    offsets = residual_quantiles(predictions, selected)
+    intervals = apply_quantiles(future.loc[future["model"].eq(selected)], offsets)
+    historical_intervals = apply_quantiles(
+        predictions.loc[
+            predictions["model"].eq(selected) & predictions["split"].eq("holdout")
+        ],
+        offsets,
+    )
+    interval_scores = quantile_metrics(historical_intervals)
+    early_volume = (
+        panel.loc[panel["week_no"].le(origins[0])]
+        .groupby("product_id")["sales_quantity"]
+        .mean()
+    )
+    strata = cohort[["product_id", "department", "commodity_desc"]].copy()
+    strata["early_mean_quantity"] = strata["product_id"].map(early_volume)
+    strata = strata.sort_values(["early_mean_quantity", "product_id"])
+    strata["volume_band"] = (
+        (strata["early_mean_quantity"].rank(method="first") - 1) * 3 / len(strata)
+    ).astype(int)
+    grouped = predictions.merge(strata, on="product_id", validate="many_to_one")
     fallback = (
         predictions.loc[predictions["model"].eq("seasonal_naive")]
         .groupby("split")["seasonal_used_fallback"]
@@ -78,6 +104,13 @@ def run_forecasting(snapshot: Path, output_root: Path, config: ForecastConfig) -
         "metrics_by_horizon": score_groups(predictions, ["split", "model", "horizon"]),
         "metrics_by_fold": score_groups(predictions, ["model", "origin_week"]),
         "forecasts": future,
+        "forecast_intervals": intervals,
+        "interval_metrics": interval_scores,
+        "interval_calibration": offsets,
+        "metrics_by_category": score_groups(
+            grouped, ["split", "model", "department", "commodity_desc"]
+        ),
+        "metrics_by_volume": score_groups(grouped, ["split", "model", "volume_band"]),
         "feature_importance": feature_importance,
         "shap_samples": shap_values,
     }
@@ -105,6 +138,8 @@ def run_forecasting(snapshot: Path, output_root: Path, config: ForecastConfig) -
         "excluded_commodities": EXCLUDED_COMMODITIES,
         "folds": folds,
         "selection_rule": "lowest pooled validation WAPE on the full cohort",
+        "benchmark_models": BENCHMARK_MODELS,
+        "evaluation_note": "The last four weeks were inspected in the earlier benchmark and provide a historical comparison.",
         "selected_model": selected,
         "metrics": json.loads(metrics.to_json(orient="records", double_precision=15)),
         "matched_sarima_metrics": json.loads(
@@ -117,6 +152,7 @@ def run_forecasting(snapshot: Path, output_root: Path, config: ForecastConfig) -
             "parameters": lightgbm_parameters(config),
             "rounds": BOOSTING_ROUNDS,
             "features": FEATURES,
+            "ablation_predictors": ABLATION_PREDICTORS,
             "categorical_features": CATEGORY_COLUMNS,
             "holdout_model_train_end_week": origins[-1],
         },
@@ -127,6 +163,8 @@ def run_forecasting(snapshot: Path, output_root: Path, config: ForecastConfig) -
             "fits": sarima_fits,
         },
         "explanation": explanation,
+        "interval_method": "pooled validation residual quantiles by horizon for the selected point model",
+        "interval_metrics": json.loads(interval_scores.to_json(orient="records")),
         "refit": {
             "train_end_week": last_week,
             "training_rows": final_rows,

@@ -32,13 +32,19 @@ def lightgbm_parameters(config: ForecastConfig) -> dict:
 
 
 def fit_global_model(
-    features: pd.DataFrame, cutoff: int, config: ForecastConfig
+    features: pd.DataFrame,
+    cutoff: int,
+    config: ForecastConfig,
+    *,
+    predictors: list[str] | None = None,
 ) -> tuple[lgb.Booster, int]:
     data = training_examples(features, cutoff, config.start_week)
     if data.empty:
         raise ValueError(f"No observed training labels were available at week {cutoff}")
     dataset = lgb.Dataset(
-        data[FEATURES], label=data["actual"], categorical_feature=CATEGORY_COLUMNS
+        data[FEATURES if predictors is None else predictors],
+        label=data["actual"],
+        categorical_feature=CATEGORY_COLUMNS,
     )
     booster = lgb.train(
         lightgbm_parameters(config), dataset, num_boost_round=BOOSTING_ROUNDS

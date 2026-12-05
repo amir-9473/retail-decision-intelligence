@@ -3,9 +3,11 @@ import pandas as pd
 import pytest
 
 from retail_intelligence.forecasting.evaluation import (
+    apply_quantiles,
     choose_on_validation,
     common_sarima_rows,
     error_metrics,
+    residual_quantiles,
 )
 from retail_intelligence.forecasting.features import (
     FEATURES,
@@ -168,6 +170,25 @@ def test_model_choice_ignores_holdout_scores() -> None:
         )
     ]
     assert choose_on_validation(pd.DataFrame(rows)) == "lightgbm"
+
+
+def test_interval_offsets_exclude_historical_comparison() -> None:
+    rows = pd.DataFrame(
+        {
+            "split": ["validation"] * 20 + ["holdout"],
+            "model": ["moving_average"] * 21,
+            "horizon": [1] * 21,
+            "actual": [8.0] * 20 + [1000.0],
+            "prediction": [10.0] * 21,
+        }
+    )
+    offsets = residual_quantiles(rows, "moving_average")
+    assert offsets.iloc[0]["calibration_rows"] == 20
+    bounds = apply_quantiles(
+        pd.DataFrame({"horizon": [1, 2], "prediction": [1.0, 10.0]}), offsets
+    )
+    assert bounds.loc[0, ["p10", "p50", "p90"]].tolist() == [0, 0, 0]
+    assert pd.isna(bounds.loc[1, "p90"])
 
 
 def test_sarima_comparison_requires_every_model_on_the_same_targets() -> None:

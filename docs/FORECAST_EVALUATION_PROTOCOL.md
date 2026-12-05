@@ -1,0 +1,7 @@
+# Weekly sales evaluation protocol
+
+The target is observed weekly sales quantity for the existing 60-product cohort. All features and training labels must be available by the forecast origin. Missing sales observations remain unscored. The existing final four-week window has already been inspected and serves as a historical comparison. A later source period or a separately collected dataset is required for a fresh independent test.
+
+The candidate list is fixed before running the revised benchmark. It includes seasonal naive, four-week moving average, global LightGBM, last observed quantity, and an equal-weight moving-average and LightGBM ensemble. Selection uses pooled WAPE on the three rolling validation origins, with the original candidate order resolving ties. A LightGBM fit without historical price, discount, or promotion features provides a diagnostic ablation. The SARIMA sample keeps its original shared support.
+
+Report MAE, RMSE, WAPE, MASE, signed bias, and observation coverage. Report breakdowns by horizon, product, category, and early observed volume. Horizon-wise residual offsets at quantiles 0.1, 0.5 and 0.9 are estimated on rolling validation predictions of the selected model. The same offsets are applied to the historical comparison and future points. Quantiles are clipped at zero. Report empirical coverage, width and pinball loss on the historical comparison, with no nominal coverage guarantee for future periods.

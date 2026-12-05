@@ -79,7 +79,10 @@ def build_features(panel: pd.DataFrame, config: ForecastConfig) -> pd.DataFrame:
         anchors[target] = groups[source].transform(
             lambda value: value.rolling(4, min_periods=1).mean()
         )
-    anchors["moving_average"] = anchors["sales_mean_4w"].fillna(sales.ffill())
+    anchors["last_observation"] = sales.ffill()
+    anchors["moving_average"] = anchors["sales_mean_4w"].fillna(
+        anchors["last_observation"]
+    )
 
     frames = []
     for horizon in range(1, config.horizon + 1):
