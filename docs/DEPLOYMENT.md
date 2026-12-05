@@ -19,7 +19,7 @@ docker compose up -d --wait
 docker compose ps
 ```
 
-آزمون آمادگی API به `/health`، داشبورد به `/_stcore/health` و PostgreSQL به `pg_isready` متصل می‌شود. اگر API خروجی آفلاین لازم را پیدا نکند، پاسخ ۵۰۳ حوزهٔ غایب را مشخص می‌کند. درگاه پیش‌فرض میزبان برای داشبورد ۸۵۰۱ و برای API ۸۰۰۰ است. هر دو به loopback میزبان متصل‌اند. PostgreSQL فقط از شبکهٔ Compose در دسترس است. از دستگاه دیگری می‌توان برای نسخهٔ خصوصی از تونل SSH به loopback استفاده کرد. [آمادگی سرویس در Compose](https://docs.docker.com/compose/how-tos/startup-order/)
+آزمون سلامت کانتینر API به `/health/live`، داشبورد به `/_stcore/health` و PostgreSQL به `pg_isready` متصل می‌شود. آمادگی تحلیلی API را با `/health` بررسی کنید. اگر خروجی آفلاین لازم غایب باشد، پاسخ ۵۰۳ حوزهٔ غایب را مشخص می‌کند. درگاه پیش‌فرض میزبان برای داشبورد ۸۵۰۱ و برای API ۸۰۰۰ است. هر دو به loopback میزبان متصل‌اند. PostgreSQL فقط از شبکهٔ Compose در دسترس است. [آمادگی سرویس در Compose](https://docs.docker.com/compose/how-tos/startup-order/)
 
 در صورت نیاز به بارگذاری Snapshot در PostgreSQL، آدرس اتصال را از طریق متغیر محیطی `DATABASE_URL` به یک اجرای موقت بدهید. در این آدرس، میزبان `db` و درگاه داخلی ۵۴۳۲ است. نویسه‌های رزروشدهٔ رمز را مطابق URL کدگذاری کنید.
 
@@ -41,4 +41,29 @@ unset DATABASE_URL
 
 ## CI
 
-Workflow با Python 3.11 وابستگی‌ها را از فایل قفل نصب می‌کند، Ruff و Pytest با پایگاه آزمایشی را اجرا می‌کند و Wheel و بستهٔ منبع را می‌سازد. Job کانتینر، Compose را بررسی و تصویر API و داشبورد را می‌سازد. با پوشهٔ ورودی خالی، شروع داشبورد، رسیدن به OpenAPI و وضعیت مورد انتظار API بررسی می‌شوند. [Workflow](../.github/workflows/ci.yml)
+Workflow با Python 3.11 وابستگی‌ها را از فایل قفل نصب می‌کند، Ruff و Pytest با پایگاه آزمایشی را اجرا می‌کند و Wheel و بستهٔ منبع را می‌سازد. Job کانتینر، Compose را بررسی و تصویر API و داشبورد را می‌سازد. با پوشهٔ خالی، زنده‌بودن و آمادگی ۵۰۳ و با Fixture مصنوعی، آمادگی ۲۰۰ و درستی یک KPI بررسی می‌شوند. [Workflow](../.github/workflows/ci.yml)
+
+## Ubuntu production
+
+1. ظرفیت آزاد، فضای دیسک، درگاه‌های موجود و نام پروژه‌های Compose را با `free -h`، `df -h`، `ss -lnt` و `docker compose ls` بررسی کنید. نمونه از نام پروژهٔ `retail-decision` و درگاه‌های محلی ۱۸۰۸۰ و ۱۸۵۰۱ استفاده می‌کند. این مقادیر را با سرویس‌های قبلی تطبیق دهید.
+2. فایل [نمونهٔ محیط](../deploy/production.env.example) را با دسترسی ۰۶۰۰ خارج از مخزن ذخیره کنید و رمز را از مدیر اسرار وارد کنید. شناسهٔ Snapshot و اجراها را ثابت کنید. پوشه‌های داده را با نسخه‌بندی و دسترسی خواندن برای UID 10001 منتقل کنید. از `python -m retail_intelligence.data verify <snapshot> --require-checksums` برای بررسی نسخهٔ منتقل‌شده استفاده کنید.
+3. مسیر مطلق فایل محیط را در `RETAIL_DEPLOY_ENV_FILE` بدهید. از ریشهٔ مخزن `bash deploy/retail.sh check` و سپس `bash deploy/retail.sh up` را اجرا کنید. `bash deploy/retail.sh verify` را از پایش میزبان فراخوانی کنید. PostgreSQL در Volume مخصوص پروژه باقی می‌ماند و فایل‌های تحلیلی فقط‌خواندنی هستند. سه سرویس هر کدام سقف ۱ CPU و ۷۶۸ MiB دارند. گردش لاگ به سه فایل ۱۰ MiB محدود است.
+4. با دامنه، فایل [نمونهٔ Nginx](../deploy/nginx/retail.conf.example) را برای زیردامنه، TLS و درگاه داشبورد تنظیم کنید. قبل از Reload، تمام تنظیمات موجود را با `nginx -t` بررسی کنید. فایروال میزبان فقط پورت‌های موردنیاز، مانند SSH محدودشده و ۸۰/۴۴۳ برای پراکسی، را دریافت کند. برای دسترسی موقت بدون دامنه، از `ssh -N -L 18501:127.0.0.1:18501 user@server` و مرورگر روی localhost استفاده کنید.
+
+در مشاهدهٔ یک کاربر مرورگر روی لپ‌تاپ ویندوز، پس از بارگذاری شش صفحه، اوج Working Set پردازش API و داشبورد به‌ترتیب ۱۴۴ و ۱۴۰ MiB بود. برای شروع بررسی ظرفیت، ۲ هستهٔ مجازی و حدود ۴ GiB RAM آزاد پیش از استقرار در نظر بگیرید. تأیید ظرفیت به بار هم‌زمان واقعی، حافظهٔ سایر سرویس‌ها، فضای Snapshot و نسخه‌های پشتیبان و اندازه‌گیری Linux وابسته است. آموزش مدل را خارج از میزبان سرویس انجام دهید.
+
+### Backup, update and rollback
+
+پشتیبان را در مسیر خصوصی و خارج از Volume ایجاد کنید. دستور `bash deploy/retail.sh backup /private/backups/retail-YYYYMMDD.dump` یک Dump قابل خواندن با `pg_restore` می‌سازد و مسیر مقصد باید تازه باشد. پشتیبان Snapshot نسخه‌دار و Artifactها را جدا نگه دارید و هش نسخه‌ها را پس از جابه‌جایی بررسی کنید.
+
+برای تمرین بازگردانی، ابتدا یک پایگاه **خالی و مجزا** بسازید. دستورات زیر را در همان Shell با نام پروژه و فایل محیطی درست اجرا کنید. یک Restore موفق، شمارش و جمع‌های مالی را با Manifest منطبق می‌کند.
+
+```bash
+dc=(docker compose --project-name retail-decision --env-file "$RETAIL_DEPLOY_ENV_FILE" \
+    -f compose.yaml -f compose.production.yaml)
+"${dc[@]}" exec -T db sh -c 'createdb -U "$POSTGRES_USER" retail_restore_check'
+"${dc[@]}" exec -T db sh -c 'pg_restore --exit-on-error -U "$POSTGRES_USER" -d retail_restore_check' \
+    < /private/backups/retail-YYYYMMDD.dump
+```
+
+به‌روزرسانی با یک برچسب Docker تازه، شناسهٔ اجرای ثابت و نگه‌داشتن تصویر و پوشه‌های نسخهٔ قبلی انجام می‌شود. پیش از تغییر از PostgreSQL پشتیبان بگیرید. پس از ساخت تصویر و تغییر فایل محیط، `bash deploy/retail.sh up` آمادگی را بررسی می‌کند. برای برگشت، برچسب و شناسه‌های نسخهٔ قبلی را بازگردانید و همان دستور را اجرا کنید. بازگردانی دیتابیس به سرویس اصلی به تصمیم جداگانه پس از تمرین Restore نیاز دارد.

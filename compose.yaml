@@ -15,7 +15,7 @@ services:
     restart: unless-stopped
 
   api:
-    image: retail-intelligence:local
+    image: ${RETAIL_APP_IMAGE:-retail-intelligence:local}
     build:
       context: .
     environment:
@@ -54,7 +54,7 @@ services:
     restart: unless-stopped
 
   dashboard:
-    image: retail-intelligence:local
+    image: ${RETAIL_APP_IMAGE:-retail-intelligence:local}
     command: ["python", "-m", "retail_intelligence.dashboard", "--server.address", "0.0.0.0", "--server.port", "8501", "--server.headless", "true", "--server.fileWatcherType", "none"]
     environment:
       RETAIL_API_URL: http://api:8000

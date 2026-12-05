@@ -1,0 +1,26 @@
+x-retail-logging: &retail-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    cpus: 1.0
+    mem_limit: 768m
+    logging: *retail-logging
+    stop_grace_period: 60s
+  api:
+    cpus: 1.0
+    mem_limit: 768m
+    init: true
+    logging: *retail-logging
+    stop_grace_period: 30s
+    environment:
+      RETAIL_EXPOSE_HOUSEHOLD_ROWS: "false"
+  dashboard:
+    cpus: 1.0
+    mem_limit: 768m
+    init: true
+    logging: *retail-logging
+    stop_grace_period: 30s
