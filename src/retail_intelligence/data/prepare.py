@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import json
+import re
 from collections.abc import Iterator
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -22,7 +23,7 @@ CENT = Decimal("0.01")
 MONEY_ROUNDOFF_LIMIT = Decimal("0.000000000001")
 
 
-def _source_hash(path: Path) -> str:
+def _file_sha256(path: Path) -> str:
     with path.open("rb") as file:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
@@ -184,7 +185,7 @@ def _prepare_table(raw_dir: Path, stage: Path, name: str) -> dict:
     }
 
 
-def read_manifest(snapshot: Path) -> dict:
+def read_manifest(snapshot: Path, *, require_checksums: bool = False) -> dict:
     """Validate the snapshot contract and each Parquet file before reuse or loading."""
     manifest = json.loads((snapshot / "manifest.json").read_text(encoding="utf-8"))
     if (
@@ -194,14 +195,32 @@ def read_manifest(snapshot: Path) -> dict:
         raise ValueError(f"Invalid snapshot manifest in {snapshot}")
     if set(manifest["tables"]) != set(OUTPUT_SCHEMAS):
         raise ValueError(f"Unexpected tables in {snapshot}")
+    checksums = manifest.get("parquet_sha256")
+    if "parquet_sha256" in manifest:
+        if (
+            not isinstance(checksums, dict)
+            or set(checksums) != set(OUTPUT_SCHEMAS)
+            or any(
+                not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest)
+                for digest in checksums.values()
+            )
+        ):
+            raise ValueError("Invalid Parquet checksum manifest")
+    elif require_checksums:
+        raise ValueError(
+            "Snapshot has no Parquet checksums. Prepare it in a new output directory."
+        )
     for name, schema in OUTPUT_SCHEMAS.items():
-        with pq.ParquetFile(snapshot / f"{name}.parquet") as file:
+        path = snapshot / f"{name}.parquet"
+        with pq.ParquetFile(path) as file:
             expected_rows = manifest["tables"][name]["parquet_rows"]
             if (
                 not file.schema_arrow.equals(schema)
                 or file.metadata.num_rows != expected_rows
             ):
                 raise ValueError(f"Snapshot metadata disagrees with {name}.parquet")
+        if checksums is not None and _file_sha256(path) != checksums[name]:
+            raise ValueError(f"Parquet checksum disagrees with {name}.parquet")
     return manifest
 
 
@@ -216,7 +235,7 @@ def prepare_snapshot(raw_dir: Path, output_dir: Path) -> Path:
         sources[name] = {
             "filename": path.name,
             "bytes": info.st_size,
-            "sha256": _source_hash(path),
+            "sha256": _file_sha256(path),
         }
 
     identity = {"format": SNAPSHOT_FORMAT, "sources": sources}
@@ -238,7 +257,14 @@ def prepare_snapshot(raw_dir: Path, output_dir: Path) -> Path:
             if (info.st_size, info.st_mtime_ns) != expected:
                 raise ValueError(f"Source changed during preparation: {path.name}")
 
-        manifest = {**identity, "snapshot_id": snapshot_id, "tables": tables}
+        manifest = {
+            **identity,
+            "snapshot_id": snapshot_id,
+            "tables": tables,
+            "parquet_sha256": {
+                name: _file_sha256(stage / f"{name}.parquet") for name in tables
+            },
+        }
         (stage / "manifest.json").write_text(
             json.dumps(manifest, indent=2, default=str) + "\n", encoding="utf-8"
         )

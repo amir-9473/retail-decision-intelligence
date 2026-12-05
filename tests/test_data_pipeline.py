@@ -4,6 +4,7 @@ import os
 from decimal import Decimal
 from pathlib import Path
 
+import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from sqlalchemy import create_engine
@@ -95,6 +96,25 @@ def test_invalid_header_does_not_publish_snapshot(
         prepare_snapshot(raw_dir, output)
 
     assert not list(output.iterdir())
+
+
+def test_snapshot_integrity_and_legacy_support(raw_dir: Path, tmp_path: Path) -> None:
+    snapshot = prepare_snapshot(raw_dir, tmp_path / "processed")
+    manifest_path = snapshot / "manifest.json"
+    manifest = read_manifest(snapshot, require_checksums=True)
+    assert set(manifest["parquet_sha256"]) == set(SOURCE_SCHEMAS)
+    product = snapshot / "product.parquet"
+    table = pq.read_table(product)
+    rows = table.to_pylist()
+    rows[0]["brand"] = "Changed"
+    pq.write_table(pa.Table.from_pylist(rows, schema=table.schema), product)
+    with pytest.raises(ValueError, match="checksum disagrees with product"):
+        read_manifest(snapshot)
+    del manifest["parquet_sha256"]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    assert read_manifest(snapshot)["snapshot_id"] == snapshot.name
+    with pytest.raises(ValueError, match="no Parquet checksums"):
+        read_manifest(snapshot, require_checksums=True)
 
 
 def test_real_fraction_of_a_cent_is_rejected(raw_dir: Path, tmp_path: Path) -> None:

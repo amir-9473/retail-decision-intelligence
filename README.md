@@ -59,6 +59,8 @@ uv run --locked python -m retail_intelligence.data prepare
 
 The command prints the snapshot directory, `data/processed/<snapshot_id>`. Its manifest records input SHA-256 values, source and output counts, missing fields, and exact transaction totals. Running the command again with identical files returns the same snapshot.
 
+Newly prepared snapshots also record SHA-256 for each Parquet file. To check a transferred snapshot, run `uv run --locked python -m retail_intelligence.data verify <snapshot_directory> --require-checksums`. Prepare the source files in a fresh output directory to add checksum coverage for a legacy snapshot.
+
 ## Database setup
 
 Create an empty PostgreSQL database for this project and set `DATABASE_URL` in the shell or in `.env` using `.env.example` as a reference. The database role needs permission to create the `retail` schema in that database. Pass the snapshot directory printed by `prepare`:
