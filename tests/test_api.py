@@ -80,6 +80,14 @@ def test_filter_and_page_products(client):
     assert client.get("/products?limit=501").status_code == 422
 
 
+def test_synthetic_growth_views_can_filter_empty_tables(client):
+    for path in ("/growth/basket-rules", "/growth/basket-rules?product_id=101"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.json()["items"] == []
+    assert client.get("/growth/campaigns?campaign=101").status_code == 404
+
+
 def test_sales_nulls_and_ordered_bounds(client):
     assert (
         client.get("/analytics/overview").json()["overall"]["sales_revenue_cents"]

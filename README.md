@@ -25,6 +25,12 @@ Python 3.11, pandas, NumPy, PyArrow, PostgreSQL, LightGBM, statsmodels, scikit-l
 
 ## Installation
 
+### Launch on Windows
+
+Extract the source archive or clone the repository. Double-click `Start-Retail-Dashboard.cmd` in the project folder. On the first run, the launcher uses [uv](https://docs.astral.sh/uv/getting-started/installation/#winget) to install the locked Python environment if needed. Subsequent runs use the prepared environment directly. The launcher starts FastAPI and Streamlit on localhost and opens the dashboard in your default browser. Keep the launcher window open while you use the dashboard.
+
+The launcher uses prepared local data when available and opens a labeled synthetic demo in a fresh checkout. The demo has example forecasts and price scenarios. Views with no synthetic observations show an empty state. The terminal prints the URL, including an alternate port if the default is busy.
+
 Install Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). From the repository root, run:
 
 ```console
