@@ -40,7 +40,11 @@ def main() -> None:
         st.title("Retail Intelligence")
         st.caption(os.getenv("RETAIL_DATASET_LABEL", "Dunnhumby Complete Journey"))
         selected = st.radio(
-            "Dashboard pages", names, index=default, label_visibility="collapsed"
+            "Dashboard pages",
+            names,
+            index=default,
+            key="dashboard_page",
+            label_visibility="collapsed",
         )
     slug, view = PAGES[selected]
     if slug != requested:

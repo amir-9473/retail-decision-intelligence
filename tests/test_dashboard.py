@@ -6,10 +6,30 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from retail_intelligence.dashboard import client
+from retail_intelligence.dashboard import client, commercial
 from retail_intelligence.pricing.scenario import ScenarioRequest, simulate_price
 
 APP = Path(__file__).parents[1] / "src/retail_intelligence/dashboard/app.py"
+
+
+def test_sidebar_navigation_stays_stable_across_query_changes(monkeypatch):
+    for view in (commercial.forecast, commercial.pricing, commercial.simulator):
+        monkeypatch.setattr(commercial, view.__name__, lambda: None)
+
+    app = AppTest.from_file(str(APP))
+    app.query_params["view"] = "demand"
+    app.run()
+    radio_id = app.radio[0].id
+    for title, slug in (
+        ("Pricing Intelligence", "pricing"),
+        ("Price Simulator", "simulator"),
+    ):
+        app.radio[0].set_value(title).run()
+        assert title in [heading.value for heading in app.title]
+        assert app.query_params["view"] == slug
+        app.run()
+        assert app.radio[0].id == radio_id
+        assert app.radio[0].value == title
 
 
 @pytest.mark.parametrize(
