@@ -102,6 +102,9 @@ def overview() -> None:
         except client.APIError as error:
             st.info(str(error))
             return
+        if not segments:
+            st.info("The selected run has no household segments.")
+            return
         sizes = sorted(segments, key=lambda row: row["households"], reverse=True)
         frame = pd.DataFrame(sizes)
         st.dataframe(

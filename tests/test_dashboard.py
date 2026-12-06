@@ -3,6 +3,7 @@
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
 from streamlit.testing.v1 import AppTest
 
 from retail_intelligence.dashboard import client
@@ -11,7 +12,16 @@ from retail_intelligence.pricing.scenario import ScenarioRequest, simulate_price
 APP = Path(__file__).parents[1] / "src/retail_intelligence/dashboard/app.py"
 
 
-def test_executive_overview_keeps_working_when_segments_are_unavailable(monkeypatch):
+@pytest.mark.parametrize(
+    ("segments_available", "message"),
+    [
+        (False, "The prepared segments are unavailable."),
+        (True, "The selected run has no household segments."),
+    ],
+)
+def test_executive_overview_keeps_working_without_segments(
+    monkeypatch, segments_available, message
+):
     seen = []
 
     def get(path: str, **params):
@@ -32,13 +42,15 @@ def test_executive_overview_keeps_working_when_segments_are_unavailable(monkeypa
                     {"period": 1, "sales_revenue_cents": 123400, "complete": False}
                 ]
             }
+        if segments_available:
+            return {"rfm": []}
         raise client.APIError("The prepared segments are unavailable.")
 
     monkeypatch.setattr(client, "get", get)
     app = AppTest.from_file(str(APP)).run()
     assert not app.exception
     assert app.metric[0].value == "$1,234.00"
-    assert app.info[0].value == "The prepared segments are unavailable."
+    assert app.info[0].value == message
     app.selectbox[0].set_value("28-day period").run()
     assert seen == ["week", "period_28d"]
 
