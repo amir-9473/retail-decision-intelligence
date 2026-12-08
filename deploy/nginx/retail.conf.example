@@ -1,5 +1,5 @@
 # Include from the http context after replacing the domain, certificate paths,
-# and password file. Loopback port 8501 is RETAIL_DASHBOARD_PORT in Compose.
+# and password file. The production environment example uses RETAIL_DASHBOARD_PORT=18501.
 map $http_upgrade $retail_connection_upgrade {
     default upgrade;
     '' close;
@@ -34,7 +34,7 @@ server {
     location / {
         limit_req zone=retail_per_ip burst=40 nodelay;
         limit_req_status 429;
-        proxy_pass http://127.0.0.1:8501;
+        proxy_pass http://127.0.0.1:18501;
         proxy_http_version 1.1;
         proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-Proto $scheme;

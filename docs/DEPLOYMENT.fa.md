@@ -72,15 +72,21 @@ bash deploy/retail.sh up
 bash deploy/retail.sh verify
 ```
 
-در محیط Caddy از نام دامنهٔ اختصاصی و پورت واقعی داشبورد استفاده کنید.
+در Caddy نسخهٔ ۲٫۸ یا جدیدتر، نام دامنهٔ اختصاصی و پورت داشبورد را تنظیم کنید. با `caddy hash-password` به‌صورت تعاملی یک هش bcrypt بسازید و مقدار آن را با نام `RETAIL_DASHBOARD_PASSWORD_HASH` در محیط خصوصی خود سرویس Caddy بگذارید. دسترسی فایل محیط یا تنظیمات حاوی هش را محدود کنید.
 
 ```caddyfile
 retail.example.com {
-    reverse_proxy 127.0.0.1:18501
+    basic_auth bcrypt "Retail Intelligence" {
+        analyst {$RETAIL_DASHBOARD_PASSWORD_HASH}
+    }
+
+    reverse_proxy 127.0.0.1:18501 {
+        header_up -Authorization
+    }
 }
 ```
 
-پیش از Reload، کل تنظیمات را با `caddy validate --config /etc/caddy/Caddyfile` بررسی کنید. HTTPS و WebSocket را پس از راه‌اندازی آزمایش کنید. انتشار عمومی Endpointهای حساس و دادهٔ واقعی به کنترل دسترسی و شرایط داده وابسته است. [راهنمای Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+پیش از Reload، کل تنظیمات را با `caddy validate --config /etc/caddy/Caddyfile` در محیطی که هش را دارد بررسی کنید. پس از راه‌اندازی، درخواست HTTPS بدون اعتبارنامه باید `401` بگیرد و داشبورد پس از ورود، اتصال WebSocket را برقرار کند. در این پیکربندی، فقط داشبورد از پراکسی در دسترس است و API و PostgreSQL در شبکهٔ محلی می‌مانند. [احراز هویت Caddy](https://caddyserver.com/docs/caddyfile/directives/basic_auth) · [پراکسی Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
 
 اگر `/health/live` موفق و `/health` برابر ۵۰۳ است، شناسه‌ها و خواندن فایل‌های Mount‌شده را بررسی کنید. برای خطای پراکسی، مسیر داخلی و درگاه Compose را تطبیق دهید و `docker compose logs` را با فایل محیط همان پروژه اجرا کنید. CI انتشار خودکار روی VPS ندارد.
 
