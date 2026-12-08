@@ -2,7 +2,7 @@
 
 [فارسی](README.fa.md)
 
-Release `v1.0.0`
+Version 1.0.0
 
 The platform reconciles retail transactions into sales KPIs, evaluates four-week forecasts, explores pricing scenarios, and summarizes customer and campaign behavior. Its users can trace a number back to one dataset snapshot, one analytical run, and its assumptions.
 
