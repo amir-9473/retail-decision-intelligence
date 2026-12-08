@@ -1,12 +1,23 @@
 # بستهٔ اجرا و راهنمای استقرار
 
-Docker Compose سه سرویس دارد. FastAPI خروجی‌های آفلاین را از مسیرهای فقط‌خواندنی می‌خواند. Streamlit از شبکهٔ داخلی Compose به FastAPI وصل می‌شود. PostgreSQL داده‌های تحلیلی را در Volume پایدار نگه می‌دارد. مسیر اجرای درخواست به PostgreSQL وابسته نیست. [معماری و انتخاب اجرای API](API.md)
+Docker Compose سه سرویس دارد. FastAPI خروجی‌های آفلاین را از مسیرهای فقط‌خواندنی می‌خواند. Streamlit از شبکهٔ داخلی Compose به FastAPI وصل می‌شود. PostgreSQL داده‌های تحلیلی را در Volume پایدار نگه می‌دارد. مسیر اجرای درخواست به PostgreSQL وابسته نیست. [معماری و انتخاب اجرای API](USER_GUIDE.fa.md)
+
+## پیش‌نیازها و اجرای محلی
+
+برای اجرای محلی Python 3.11 و uv را نصب کنید و از ریشهٔ مخزن `uv sync --locked` را اجرا کنید. در Ubuntu سرویس Docker Engine به همراه Compose v2 لازم است. برای شروع بدون دادهٔ اصلی، `uv run --locked python -m retail_intelligence.local --demo` راه‌انداز را اجرا می‌کند. برای اجرای کانتینری نمونه، داده را تولید و متغیرهای Compose را تنظیم کنید.
+
+```bash
+uv run --locked python -m retail_intelligence.data.demo data/interim/demo
+export RETAIL_PROCESSED_DIR=./data/interim/demo/processed
+export RETAIL_ARTIFACT_DIR=./data/interim/demo/artifacts
+export RETAIL_DATASET_LABEL='Synthetic test data'
+```
 
 ## پیش‌نیاز داده و فایل‌ها
 
 مراحل آماده‌سازی و آموزش را روی رایانهٔ دارای داده اجرا کنید. برای استقرار، پوشه‌های `data/processed/<snapshot_id>/` و `artifacts/<domain>/<snapshot_id>/` را با ساختار فعلی منتقل کنید. Artifactهای API شامل Parquet و `summary.json` هستند و مدل‌های Joblib برای سرویس‌دهی لازم نیستند. مسیرها پیش از اجرای Compose موجود و برای کاربر کانتینر با UID برابر ۱۰۰۰۱ خواندنی باشند. [دستورهای تولید خروجی](../README.md)
 
-فایل `.env.example` را در یک فایل محلیِ نادیده‌گرفته‌شده به نام `.env` کپی کنید و `RETAIL_DB_PASSWORD` را جداگانه تنظیم کنید. `RETAIL_DB_USER` و `RETAIL_DB_NAME` نام‌های پایگاه را مشخص می‌کنند. `RETAIL_API_PORT` و `RETAIL_DASHBOARD_PORT` درگاه میزبان و `RETAIL_PROCESSED_DIR` و `RETAIL_ARTIFACT_DIR` مسیر فایل‌ها را مشخص می‌کنند. `RETAIL_COMPUTE_THREADS` پیش‌فرض ۲ است. برای چند Snapshot یا اجرای خاص، شناسه‌ها را در همین فایل تنظیم کنید. [نمونهٔ متغیرها](../.env.example) · [گزینش نسخه](API.md#انتخاب-نسخهٔ-داده-و-اجرا)
+فایل `.env.example` را در یک فایل محلیِ نادیده‌گرفته‌شده به نام `.env` کپی کنید و `RETAIL_DB_PASSWORD` را جداگانه تنظیم کنید. `RETAIL_DB_USER` و `RETAIL_DB_NAME` نام‌های پایگاه را مشخص می‌کنند. `RETAIL_API_PORT` و `RETAIL_DASHBOARD_PORT` درگاه میزبان و `RETAIL_PROCESSED_DIR` و `RETAIL_ARTIFACT_DIR` مسیر فایل‌ها را مشخص می‌کنند. `RETAIL_COMPUTE_THREADS` پیش‌فرض ۲ است. برای چند Snapshot یا اجرای خاص، شناسه‌ها را در همین فایل تنظیم کنید. [نمونهٔ متغیرها](../.env.example) · [گزینش نسخه](USER_GUIDE.fa.md)
 
 ## اجرای محلی یا Ubuntu
 
@@ -39,20 +50,41 @@ unset DATABASE_URL
 
 پراکسی احراز هویت HTTP Basic روی HTTPS، هدایت HTTP به HTTPS، عبور WebSocket و محدودیت درخواست‌های پویا بر اساس IP را تعریف می‌کند. مرورگر فایل‌های ایستای Streamlit را هم‌زمان دریافت می‌کند. مسیر این فایل‌ها تحت احراز هویت است و دریافت هم‌زمان آن‌ها سقف درخواست پویا را مصرف نمی‌کند. فایل رمز پراکسی را خارج از Git نگه دارید. HTTP API از سمت سرور داشبورد و از شبکهٔ داخلی استفاده می‌شود. برای انتشار عمومی باید احراز هویت، کنترل دسترسی به دادهٔ سطح خانوار، بازبینی مجوز بازنشر داده و پایش خطاها متناسب با مخاطب تنظیم شوند. نمونه برای اجرای محدود MVP تهیه شده است. [پراکسی WebSocket در Nginx](https://nginx.org/en/docs/http/websocket.html)
 
-## CI
+## بررسی خودکار
 
 Workflow با Python 3.11 وابستگی‌ها را از فایل قفل نصب می‌کند، Ruff و Pytest با پایگاه آزمایشی را اجرا می‌کند و Wheel و بستهٔ منبع را می‌سازد. Job کانتینر، Compose را بررسی و تصویر API و داشبورد را می‌سازد. با پوشهٔ خالی، زنده‌بودن و آمادگی ۵۰۳ و با Fixture مصنوعی، آمادگی ۲۰۰ و درستی یک KPI بررسی می‌شوند. [Workflow](../.github/workflows/ci.yml)
 
-## Ubuntu production
+## استقرار عملیاتی روی Ubuntu
 
 1. ظرفیت آزاد، فضای دیسک، درگاه‌های موجود و نام پروژه‌های Compose را با `free -h`، `df -h`، `ss -lnt` و `docker compose ls` بررسی کنید. نمونه از نام پروژهٔ `retail-decision` و درگاه‌های محلی ۱۸۰۸۰ و ۱۸۵۰۱ استفاده می‌کند. این مقادیر را با سرویس‌های قبلی تطبیق دهید.
 2. فایل [نمونهٔ محیط](../deploy/production.env.example) را با دسترسی ۰۶۰۰ خارج از مخزن ذخیره کنید و رمز را از مدیر اسرار وارد کنید. شناسهٔ Snapshot و اجراها را ثابت کنید. پوشه‌های داده را با نسخه‌بندی و دسترسی خواندن برای UID 10001 منتقل کنید. از `python -m retail_intelligence.data verify <snapshot> --require-checksums` برای بررسی نسخهٔ منتقل‌شده استفاده کنید.
 3. مسیر مطلق فایل محیط را در `RETAIL_DEPLOY_ENV_FILE` بدهید. از ریشهٔ مخزن `bash deploy/retail.sh check` و سپس `bash deploy/retail.sh up` را اجرا کنید. `bash deploy/retail.sh verify` را از پایش میزبان فراخوانی کنید. PostgreSQL در Volume مخصوص پروژه باقی می‌ماند و فایل‌های تحلیلی فقط‌خواندنی هستند. سه سرویس هر کدام سقف ۱ CPU و ۷۶۸ MiB دارند. گردش لاگ به سه فایل ۱۰ MiB محدود است.
 4. با دامنه، فایل [نمونهٔ Nginx](../deploy/nginx/retail.conf.example) را برای زیردامنه، TLS و درگاه داشبورد تنظیم کنید. قبل از Reload، تمام تنظیمات موجود را با `nginx -t` بررسی کنید. فایروال میزبان فقط پورت‌های موردنیاز، مانند SSH محدودشده و ۸۰/۴۴۳ برای پراکسی، را دریافت کند. برای دسترسی موقت بدون دامنه، از `ssh -N -L 18501:127.0.0.1:18501 user@server` و مرورگر روی localhost استفاده کنید.
 
-در مشاهدهٔ یک کاربر مرورگر روی لپ‌تاپ ویندوز، پس از بارگذاری شش صفحه، اوج Working Set پردازش API و داشبورد به‌ترتیب ۱۴۴ و ۱۴۰ MiB بود. برای شروع بررسی ظرفیت، ۲ هستهٔ مجازی و حدود ۴ GiB RAM آزاد پیش از استقرار در نظر بگیرید. تأیید ظرفیت به بار هم‌زمان واقعی، حافظهٔ سایر سرویس‌ها، فضای Snapshot و نسخه‌های پشتیبان و اندازه‌گیری Linux وابسته است. آموزش مدل را خارج از میزبان سرویس انجام دهید.
+برای شروع بررسی ظرفیت، ۲ هستهٔ مجازی و حدود ۴ GiB RAM آزاد پیش از استقرار در نظر بگیرید. تأیید ظرفیت به بار هم‌زمان واقعی، حافظهٔ سایر سرویس‌ها، فضای Snapshot و نسخه‌های پشتیبان و اندازه‌گیری Linux وابسته است. آموزش مدل را خارج از میزبان سرویس انجام دهید.
 
-### Backup, update and rollback
+```bash
+export RETAIL_DEPLOY_ENV_FILE=/etc/retail-decision/production.env
+bash deploy/retail.sh check
+docker compose --project-name retail-decision --env-file "$RETAIL_DEPLOY_ENV_FILE" \
+  -f compose.yaml -f compose.production.yaml build api
+bash deploy/retail.sh up
+bash deploy/retail.sh verify
+```
+
+در محیط Caddy از نام دامنهٔ اختصاصی و پورت واقعی داشبورد استفاده کنید.
+
+```caddyfile
+retail.example.com {
+    reverse_proxy 127.0.0.1:18501
+}
+```
+
+پیش از Reload، کل تنظیمات را با `caddy validate --config /etc/caddy/Caddyfile` بررسی کنید. HTTPS و WebSocket را پس از راه‌اندازی آزمایش کنید. انتشار عمومی Endpointهای حساس و دادهٔ واقعی به کنترل دسترسی و شرایط داده وابسته است. [راهنمای Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+
+اگر `/health/live` موفق و `/health` برابر ۵۰۳ است، شناسه‌ها و خواندن فایل‌های Mount‌شده را بررسی کنید. برای خطای پراکسی، مسیر داخلی و درگاه Compose را تطبیق دهید و `docker compose logs` را با فایل محیط همان پروژه اجرا کنید. CI انتشار خودکار روی VPS ندارد.
+
+### پشتیبان‌گیری، به‌روزرسانی و بازگشت
 
 پشتیبان را در مسیر خصوصی و خارج از Volume ایجاد کنید. دستور `bash deploy/retail.sh backup /private/backups/retail-YYYYMMDD.dump` یک Dump قابل خواندن با `pg_restore` می‌سازد و مسیر مقصد باید تازه باشد. پشتیبان Snapshot نسخه‌دار و Artifactها را جدا نگه دارید و هش نسخه‌ها را پس از جابه‌جایی بررسی کنید.
 
