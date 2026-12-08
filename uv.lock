@@ -805,7 +805,7 @@ wheels = [
 
 [[package]]
 name = "retail-decision-intelligence"
-version = "1.0.0rc2"
+version = "1.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },

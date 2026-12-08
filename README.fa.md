@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-نامزد انتشار `v1.0.0-rc.2`
+نسخهٔ `v1.0.0`
 
 این پلتفرم تراکنش‌ها را به شاخص‌های قابل تطبیق فروش تبدیل می‌کند، پیش‌بینی چهار هفتهٔ آینده را ارزیابی می‌کند، سناریوهای قیمت را می‌سنجد و الگوهای مشتری و کمپین را خلاصه می‌کند. منشأ هر خروجی از طریق نسخهٔ داده، شناسهٔ اجرا و فرض‌های روش قابل پیگیری است.
 
@@ -33,11 +33,9 @@
 [uv](https://docs.astral.sh/uv/getting-started/installation/) و Git را نصب کنید. در GitHub نشانی **Code → HTTPS** را برای Clone بردارید و وارد پوشهٔ ریپوی دریافت‌شده شوید. ریشهٔ مخزن شامل `pyproject.toml`، `uv.lock`، `src/` و `tests/` است. دستورها را از همین مسیر اجرا کنید. در صورت دریافت ZIP سورس، پس از استخراج به همین ریشه بروید.
 
 ```console
-git clone REPOSITORY_URL retail-decision-intelligence
+git clone https://github.com/amir-9473/retail-decision-intelligence.git
 cd retail-decision-intelligence
 ```
-
-به‌جای `REPOSITORY_URL` نشانی کپی‌شده از GitHub را قرار دهید.
 
 ```console
 uv python install 3.11

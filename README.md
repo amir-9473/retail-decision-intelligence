@@ -2,7 +2,7 @@
 
 [فارسی](README.fa.md)
 
-Release candidate `v1.0.0-rc.2`
+Release `v1.0.0`
 
 The platform reconciles retail transactions into sales KPIs, evaluates four-week forecasts, explores pricing scenarios, and summarizes customer and campaign behavior. Its users can trace a number back to one dataset snapshot, one analytical run, and its assumptions.
 
@@ -33,11 +33,9 @@ Python 3.11 prepares versioned Parquet with PyArrow. Offline jobs use pandas, sc
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git. Clone the repository using **Code → HTTPS** on GitHub, then enter the cloned directory. The repository root contains `pyproject.toml`, `uv.lock`, `src/` and `tests/`. Run shell examples from that directory. A GitHub source ZIP can also be extracted and opened at the same project root.
 
 ```console
-git clone REPOSITORY_URL retail-decision-intelligence
+git clone https://github.com/amir-9473/retail-decision-intelligence.git
 cd retail-decision-intelligence
 ```
-
-Replace `REPOSITORY_URL` with the URL copied from GitHub.
 
 ```console
 uv python install 3.11
