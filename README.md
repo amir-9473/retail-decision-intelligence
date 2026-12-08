@@ -60,7 +60,7 @@ Choose a fresh workspace for each run. Its `run.json` records the snapshot and r
 
 ## Evaluation and limitations
 
-The benchmark evaluates simple baselines and LightGBM-based forecasts with rolling-origin validation, matched cases and a historical comparison. Use an authorized data copy to generate the score tables. [Evaluation and reproduction](docs/METHODOLOGY_AND_RESULTS.fa.md)
+On the Complete Journey data, the equal-weight ensemble achieved **39.43% validation WAPE** and **35.62% historical WAPE**, versus **36.11% historical WAPE** for the moving average, which had lower historical RMSE. The real run covered **2,595,732 transaction lines** and **276,484 baskets**. The pricing screen supported **0 of 12** profiles, the analysis produced **114** basket rules, and **83.84%** of eligible households made a repeat purchase within 28 days. [Measured results and reproduction](docs/METHODOLOGY_AND_RESULTS.fa.md)
 
 Forecasts target observed weekly sales. Inventory and availability are outside the source coverage. Pricing and campaign estimates describe observed associations. The simulator uses an entered cost, and household value covers 90-day receipts within the panel.
 
