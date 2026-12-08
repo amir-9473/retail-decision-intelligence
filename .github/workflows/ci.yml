@@ -92,7 +92,7 @@ jobs:
           curl --fail --max-time 5 http://127.0.0.1:18080/analytics/overview -o /tmp/retail-overview.json
           python -c "import json; assert json.load(open('/tmp/retail-health.json'))['status'] == 'ready'; assert json.load(open('/tmp/retail-overview.json'))['overall']['sales_revenue_cents'] == 2500"
           docker compose up -d --wait --wait-timeout 60
-      - name: Verify the production checks and restore into a fresh database
+      - name: Verify production checks, volume persistence, and backup restore
         run: |
           export RETAIL_DEPLOY_ENV_FILE="$RUNNER_TEMP/retail-compose.env"
           export RETAIL_COMPOSE_PROJECT="$COMPOSE_PROJECT_NAME"
@@ -100,6 +100,9 @@ jobs:
           bash deploy/retail.sh check
           bash deploy/retail.sh verify
           docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U retail_app -d retail_intelligence -c 'CREATE TABLE smoke_receipts AS SELECT 2500 AS cents'
+          docker compose up -d --wait --wait-timeout 60 --force-recreate db
+          persisted="$(docker compose exec -T db psql -XAt -U retail_app -d retail_intelligence -c 'SELECT cents FROM smoke_receipts')"
+          test "$persisted" = 2500
           bash deploy/retail.sh backup "$RUNNER_TEMP/retail-fixture.dump"
           docker compose exec -T db createdb -U retail_app retail_restore_check
           docker compose exec -T db pg_restore --exit-on-error -U retail_app -d retail_restore_check < "$RUNNER_TEMP/retail-fixture.dump"
