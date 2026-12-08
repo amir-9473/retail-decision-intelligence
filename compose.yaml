@@ -58,6 +58,7 @@ services:
     command: ["python", "-m", "retail_intelligence.dashboard", "--server.address", "0.0.0.0", "--server.port", "8501", "--server.headless", "true", "--server.fileWatcherType", "none"]
     environment:
       RETAIL_API_URL: http://api:8000
+      RETAIL_DATASET_LABEL: ${RETAIL_DATASET_LABEL:-Dunnhumby Complete Journey}
     depends_on:
       api:
         condition: service_started

@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from retail_intelligence import __version__
 from retail_intelligence.api.app import create_app
 from retail_intelligence.api.artifacts import ArtifactStore
 from tests.synthetic_artifacts import RUN, write_fixture, write_rows
@@ -40,7 +41,9 @@ def test_health_and_openapi(client):
     assert health.status_code == 200 and health.json()["status"] == "ready"
     assert health.json()["artifacts"]["forecasting"]["run_id"] == RUN
     assert client.get("/docs").status_code == 200
-    methods = client.get("/openapi.json").json()["paths"]
+    openapi = client.get("/openapi.json").json()
+    assert openapi["info"]["version"] == __version__
+    methods = openapi["paths"]
     expected = {
         "/health": "get",
         "/health/live": "get",

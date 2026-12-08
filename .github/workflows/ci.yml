@@ -36,6 +36,7 @@ jobs:
           uv sync --locked
       - name: Check lint and format
         run: |
+          uv run --locked python -m compileall -q src tests
           uv run --locked ruff check .
           uv run --locked ruff format --check .
       - name: Run tests
@@ -56,6 +57,7 @@ jobs:
       RETAIL_DASHBOARD_PORT: "18501"
       RETAIL_PROCESSED_DIR: ./data/interim/ci-fixture/processed
       RETAIL_ARTIFACT_DIR: ./data/interim/ci-fixture/artifacts
+      RETAIL_DATASET_LABEL: Synthetic test data
       COMPOSE_FILE: compose.yaml:compose.production.yaml
       COMPOSE_PROJECT_NAME: retail-ci
     steps:
@@ -83,6 +85,8 @@ jobs:
         run: |
           docker compose run --rm --no-deps --user "$(id -u):$(id -g)" -v "$PWD:/workspace" api python /workspace/tests/synthetic_artifacts.py /workspace/data/interim/ci-fixture
           docker compose restart api
+          docker compose exec -T api python -m retail_intelligence.pipeline verify --data-root /data/processed --artifact-root /data/artifacts
+          test "$(docker compose exec -T dashboard printenv RETAIL_DATASET_LABEL)" = "Synthetic test data"
           curl --fail --retry 20 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:18080/health -o /tmp/retail-health.json
           curl --fail --max-time 5 http://127.0.0.1:18080/analytics/overview -o /tmp/retail-overview.json
           python -c "import json; assert json.load(open('/tmp/retail-health.json'))['status'] == 'ready'; assert json.load(open('/tmp/retail-overview.json'))['overall']['sales_revenue_cents'] == 2500"

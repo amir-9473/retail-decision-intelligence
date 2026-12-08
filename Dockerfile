@@ -4,7 +4,7 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/retail-venv \
     UV_LINK_MODE=copy
 WORKDIR /app
 RUN python -m pip install --no-cache-dir uv==0.13.11
-COPY pyproject.toml uv.lock README.md MANIFEST.in ./
+COPY pyproject.toml uv.lock README.md MANIFEST.in LICENSE ./
 RUN uv sync --locked --no-dev --no-install-project --no-python-downloads
 COPY src ./src
 COPY sql ./sql

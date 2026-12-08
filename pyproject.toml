@@ -4,9 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "retail-decision-intelligence"
-version = "0.1.0"
+version = "1.0.0rc2"
 description = "A decision support platform for retail analytics, forecasting, and pricing."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11,<3.12"
 dependencies = [
     "fastapi>=0.165,<1",

@@ -8,6 +8,7 @@ from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.responses import JSONResponse
 
+from retail_intelligence import __version__
 from retail_intelligence.api import insight_routes, retail_routes
 from retail_intelligence.api import schemas as s
 from retail_intelligence.api.artifacts import (
@@ -126,7 +127,7 @@ def create_app(artifacts: ArtifactStore | None = None) -> FastAPI:
 
     app = FastAPI(
         title="Retail Decision Intelligence API",
-        version="0.1.0",
+        version=__version__,
         description="Read prepared Complete Journey outputs and evaluate hypothetical price scenarios.",
         lifespan=lifespan,
         responses={
