@@ -50,9 +50,35 @@ unset DATABASE_URL
 
 پراکسی احراز هویت HTTP Basic روی HTTPS، هدایت HTTP به HTTPS، عبور WebSocket و محدودیت درخواست‌های پویا بر اساس IP را تعریف می‌کند. مرورگر فایل‌های ایستای Streamlit را هم‌زمان دریافت می‌کند. مسیر این فایل‌ها تحت احراز هویت است و دریافت هم‌زمان آن‌ها سقف درخواست پویا را مصرف نمی‌کند. فایل رمز پراکسی را خارج از Git نگه دارید. HTTP API از سمت سرور داشبورد و از شبکهٔ داخلی استفاده می‌شود. برای انتشار عمومی باید احراز هویت، کنترل دسترسی به دادهٔ سطح خانوار، بازبینی مجوز بازنشر داده و پایش خطاها متناسب با مخاطب تنظیم شوند. نمونه برای اجرای محدود MVP تهیه شده است. [پراکسی WebSocket در Nginx](https://nginx.org/en/docs/http/websocket.html)
 
+## دموی عمومی پشت Caddy
+
+تنظیم تکمیلی Compose داشبورد را در مسیر `/retail-intelligence/` اجرا می‌کند. Caddy موجود TLS را مدیریت می‌کند و فقط این مسیر را به پراکسی داخلی پروژه می‌فرستد. پراکسی برای هر IP حداکثر ۱۰ درخواست پویا در ثانیه با ظرفیت جهش ۲۴ درخواست و ۱۶ اتصال هم‌زمان در نظر می‌گیرد. سقف سرویسی آن ۰٫۳۵ هسته و ۶۴ MiB است. این مسیر برای دموی عمومی بدون ورود است. خروجی‌هایی را در آن قرار دهید که مجوز نمایش عمومی دارند.
+
+1. مسیر خروجی‌های تأییدشده و فایل محیط عملیاتی را طبق مراحل Ubuntu آماده کنید. فایل محیط و داده‌ها را بیرون مخزن نگه دارید.
+2. Caddy باید در یک شبکهٔ Docker مورد اعتماد، مانند `public-proxy`، به پراکسی Retail دسترسی داشته باشد. نام شبکهٔ موجود و CIDR واقعی IPv4 آن را تنظیم کنید. در همان شبکه فقط پراکسی‌ها و سرویس‌های مورد اعتماد را قرار دهید.
+3. API و داشبورد را با تصویر واحد بسازید و تنظیم تکمیلی را هنگام راه‌اندازی و بررسی انتخاب کنید.
+
+```bash
+export RETAIL_DEPLOY_ENV_FILE=/etc/retail-decision/production.env
+export RETAIL_EDGE_NETWORK=public-proxy
+docker network inspect "$RETAIL_EDGE_NETWORK" \
+  --format '{{range .IPAM.Config}}{{println .Subnet}}{{end}}'
+
+# Set this to the actual IPv4 subnet reported for the selected network.
+export RETAIL_EDGE_TRUSTED_SUBNET=172.30.50.0/24
+
+bash deploy/retail.sh --public-demo check
+docker compose --project-name retail-decision --env-file "$RETAIL_DEPLOY_ENV_FILE" \
+  -f compose.yaml -f compose.production.yaml -f deploy/compose.public-demo.yaml build api
+bash deploy/retail.sh --public-demo up
+bash deploy/retail.sh --public-demo verify
+```
+
+نمونهٔ مسیر را در بلوک HTTPS موجود وارد کنید. اگر Caddy داخل Docker است، فایل نمونه باید داخل کانتینر هم قابل خواندن باشد. قبل از Reload از تنظیم فعال پشتیبان بگیرید و همهٔ تنظیمات Caddy را اعتبارسنجی کنید. در HTTPS، باز شدن `/retail-intelligence/` و اتصال WebSocket را بررسی کنید. API و PostgreSQL پشت همان مرز شبکهٔ داخلی می‌مانند. [تنظیم Compose](../deploy/compose.public-demo.yaml) · [مسیر Caddy](../deploy/caddy/public-demo.caddyfile)
+
 ## بررسی خودکار
 
-Workflow با Python 3.11 وابستگی‌ها را از فایل قفل نصب می‌کند، Ruff و Pytest با پایگاه آزمایشی را اجرا می‌کند و Wheel و بستهٔ منبع را می‌سازد. Job کانتینر، Compose را بررسی و تصویر API و داشبورد را می‌سازد. با پوشهٔ خالی، زنده‌بودن و آمادگی ۵۰۳ و با Fixture مصنوعی، آمادگی ۲۰۰ و درستی یک KPI بررسی می‌شوند. [Workflow](../.github/workflows/ci.yml)
+Workflow با Python 3.11 وابستگی‌ها را از فایل قفل نصب می‌کند، Ruff و Pytest با پایگاه آزمایشی را اجرا می‌کند و Wheel و بستهٔ منبع را می‌سازد. Job کانتینر، Compose را بررسی و تصویر API و داشبورد را می‌سازد. با پوشهٔ خالی، زنده‌بودن و آمادگی ۵۰۳ و با Fixture مصنوعی، آمادگی ۲۰۰ و درستی یک KPI بررسی می‌شوند. مسیر دموی عمومی هم با Caddy، آمادگی داشبورد، اتصال WebSocket و محدودیت درخواست در CI آزمایش می‌شود. [Workflow](../.github/workflows/ci.yml)
 
 ## استقرار عملیاتی روی Ubuntu
 

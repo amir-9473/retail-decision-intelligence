@@ -108,6 +108,82 @@ jobs:
           docker compose exec -T db pg_restore --exit-on-error -U retail_app -d retail_restore_check < "$RUNNER_TEMP/retail-fixture.dump"
           restored="$(docker compose exec -T db psql -XAt -U retail_app -d retail_restore_check -c 'SELECT cents FROM smoke_receipts')"
           test "$restored" = 2500
+      - name: Verify the public demo behind Caddy
+        run: |
+          export RETAIL_DEPLOY_ENV_FILE="$RUNNER_TEMP/retail-compose.env"
+          export RETAIL_COMPOSE_PROJECT="$COMPOSE_PROJECT_NAME"
+          export RETAIL_EDGE_NETWORK=retail-ci-edge
+          export COMPOSE_FILE="$COMPOSE_FILE:deploy/compose.public-demo.yaml"
+
+          docker network create "$RETAIL_EDGE_NETWORK"
+          RETAIL_EDGE_TRUSTED_SUBNET="$(docker network inspect "$RETAIL_EDGE_NETWORK" --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}')"
+          export RETAIL_EDGE_TRUSTED_SUBNET
+          cleanup_demo() {
+            if [ "$?" -ne 0 ]; then
+              docker compose logs --no-color edge dashboard || true
+              docker logs retail-ci-caddy || true
+            fi
+            docker rm -f retail-ci-caddy >/dev/null 2>&1 || true
+            docker compose rm --stop --force edge >/dev/null 2>&1 || true
+            docker network rm "$RETAIL_EDGE_NETWORK" >/dev/null 2>&1 || true
+          }
+          trap cleanup_demo EXIT
+
+          bash deploy/retail.sh --public-demo check
+          bash deploy/retail.sh --public-demo up
+
+          printf '%s\n' 'http://:80 {' '    import /etc/caddy/retail.caddyfile' '}' > "$RUNNER_TEMP/retail-ci.Caddyfile"
+          docker run -d --name retail-ci-caddy --network "$RETAIL_EDGE_NETWORK" -p 127.0.0.1:19080:80 \
+            --mount "type=bind,src=$RUNNER_TEMP/retail-ci.Caddyfile,dst=/etc/caddy/Caddyfile,readonly" \
+            --mount "type=bind,src=$PWD/deploy/caddy/public-demo.caddyfile,dst=/etc/caddy/retail.caddyfile,readonly" \
+            caddy:2.11.4-alpine
+          curl --fail --retry 10 --retry-all-errors --retry-delay 1 --max-time 5 http://127.0.0.1:19080/retail-intelligence/_stcore/health
+          python - <<'PY'
+          import base64
+          import http.client
+          import os
+          from concurrent.futures import ThreadPoolExecutor
+          from urllib.error import HTTPError
+          from urllib.request import Request, urlopen
+
+          host = "127.0.0.1:19080"
+          path = "/retail-intelligence"
+          connection = http.client.HTTPConnection(host, timeout=5)
+          connection.request("GET", path)
+          response = connection.getresponse()
+          assert response.status == 308 and response.getheader("Location") == path + "/"
+          response.read()
+          connection.request("GET", path + "/")
+          response = connection.getresponse()
+          assert response.status == 200 and response.getheader("WWW-Authenticate") is None
+          response.read()
+          connection.request(
+              "GET",
+              path + "/_stcore/stream",
+              headers={
+                  "Connection": "Upgrade",
+                  "Upgrade": "websocket",
+                  "Origin": f"https://{host}",
+                  "Sec-WebSocket-Version": "13",
+                  "Sec-WebSocket-Key": base64.b64encode(os.urandom(16)).decode("ascii"),
+                  "Sec-WebSocket-Protocol": "streamlit",
+              },
+          )
+          assert connection.getresponse().status == 101
+          connection.close()
+
+          def request_status(_):
+              try:
+                  with urlopen(Request(f"http://{host}{path}/", method="HEAD"), timeout=5) as reply:
+                      return reply.status
+              except HTTPError as error:
+                  return error.code
+
+          with ThreadPoolExecutor(max_workers=5) as pool:
+              statuses = set(pool.map(request_status, range(40)))
+          assert statuses == {200, 429}, statuses
+          print("The public Caddy route passed redirect, health, anonymous access, WebSocket, and rate-limit checks.")
+          PY
       - name: Check image layers for local data and configuration
         run: |
           image="$RUNNER_TEMP/retail-image.tar"

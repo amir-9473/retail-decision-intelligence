@@ -1,0 +1,45 @@
+services:
+  dashboard:
+    environment:
+      STREAMLIT_SERVER_BASE_URL_PATH: retail-intelligence
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8501/retail-intelligence/_stcore/health', timeout=4).close()"]
+
+  edge:
+    image: ${RETAIL_EDGE_IMAGE:-nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        envsubst '$$RETAIL_EDGE_TRUSTED_SUBNET' < /etc/nginx/retail.conf.template > /tmp/retail.conf
+        exec nginx -c /tmp/retail.conf -g 'daemon off;'
+    environment:
+      RETAIL_EDGE_TRUSTED_SUBNET: ${RETAIL_EDGE_TRUSTED_SUBNET:?Set the CIDR of the Caddy proxy network}
+    user: "101:101"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:uid=101,gid=101,mode=0700,size=8m
+    volumes:
+      - ./deploy/nginx/public-demo.conf.template:/etc/nginx/retail.conf.template:ro
+    depends_on:
+      dashboard:
+        condition: service_healthy
+    networks:
+      default:
+      edge_public:
+        aliases: ["retail-decision-edge"]
+    mem_limit: 64m
+    cpus: 0.35
+    pids_limit: 32
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+networks:
+  edge_public:
+    name: ${RETAIL_EDGE_NETWORK:-public-proxy}
+    external: true

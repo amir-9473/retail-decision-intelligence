@@ -6,6 +6,8 @@ Version 1.0.0
 
 The platform reconciles retail transactions into sales KPIs, evaluates four-week forecasts, explores pricing scenarios, and summarizes customer and campaign behavior. Its users can trace a number back to one dataset snapshot, one analytical run, and its assumptions.
 
+Explore prepared Complete Journey results in the live demo. [Open the dashboard](https://82.22.175.58/retail-intelligence/)
+
 ![Executive dashboard on synthetic data](docs/images/synthetic-overview.png)
 
 ## Capabilities
@@ -64,7 +66,7 @@ Forecasts target observed weekly sales. Inventory and availability are outside t
 
 ## API, Docker and deployment
 
-The local API normally listens on port 8000, with Swagger at `/docs`, process health at `/health/live` and analytical readiness at `/health`. Streamlit normally listens on port 8501. For Docker, prepare the data mounts and the private environment file, then use `docker compose up -d --build --wait`. The deployment guide covers synthetic data, Ubuntu, Caddy and Nginx, monitoring, updates and restore. GitHub Actions runs CI on Push and PR. Production deployment is a separate operation. [Deployment guide](docs/DEPLOYMENT.fa.md)
+The local API normally listens on port 8000, with Swagger at `/docs`, process health at `/health/live` and analytical readiness at `/health`. Streamlit normally listens on port 8501. For Docker, prepare the data mounts and the private environment file, then use `docker compose up -d --build --wait`. The public demo uses a Compose override for the `/retail-intelligence/` path behind an existing Caddy HTTPS site, with an internal request-limiting proxy. GitHub Actions runs CI on pushes and pull requests. Production deployment is a separate operation. [Deployment guide](docs/DEPLOYMENT.fa.md)
 
 ## Tests and documentation
 

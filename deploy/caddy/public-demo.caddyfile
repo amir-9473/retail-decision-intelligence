@@ -1,0 +1,9 @@
+# Import inside the existing HTTPS site block on the shared Docker proxy network.
+@retail_without_slash path /retail-intelligence
+redir @retail_without_slash /retail-intelligence/ 308
+handle /retail-intelligence/* {
+	reverse_proxy retail-decision-edge:8080 {
+		header_up X-Retail-Client-IP {http.request.remote.host}
+		stream_close_delay 2m
+	}
+}
